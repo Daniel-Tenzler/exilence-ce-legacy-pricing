@@ -9,6 +9,7 @@ export interface IPricedItem {
   baseType?: string;
   basePriceKey?: string;
   basePriceRejection?: string;
+  identified?: boolean;
   basePriceInfo?: IBasePriceInfo;
   priceObservationCount?: number;
   priceListingCount?: number;

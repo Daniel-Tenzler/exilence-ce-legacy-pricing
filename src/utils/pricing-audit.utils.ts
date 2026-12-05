@@ -2,6 +2,7 @@ import { IExternalPrice } from '../interfaces/external-price.interface';
 import { IPricedItem } from '../interfaces/priced-item.interface';
 import { IStashTabSnapshot } from '../interfaces/stash-tab-snapshot.interface';
 import { getGemPriceName, matchGemPrices } from './gem-price.utils';
+import { matchUniquePrices } from './unique-price.utils';
 
 export type PricingIssue =
   | 'included'
@@ -227,6 +228,8 @@ export function auditSnapshot(
       // Pick the closest market variant before applying confidence or price thresholds.
       const specificMatches = isGem
         ? matchGemPrices(item, candidates)
+        : (item.frameType === 3 || item.frameType === 10) && !item.basePriceKey && !item.name.startsWith('Foulborn ')
+        ? matchUniquePrices(item, candidates)
         : undefined;
       const eligible = specificMatches
         ? specificMatches.length === 1

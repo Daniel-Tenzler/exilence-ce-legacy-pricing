@@ -6,6 +6,7 @@ import { IItem } from '../interfaces/item.interface';
 import { IPoeNinjaItemOverviewLine } from '../interfaces/poe-ninja/poe-ninja-item-overview-line.interface';
 import { getBasePriceInfo, getBasePriceKey, getPlainBasePriceKey } from '../utils/base-price.utils';
 import { getClusterPriceKey } from '../utils/cluster-price.utils';
+import { getFoulbornPriceKey } from '../utils/foulborn-price.utils';
 import { mapItemsToPricedItems, mergeItemStacks } from '../utils/item.utils';
 import { dedupePrices, findPrice } from '../utils/price.utils';
 import { auditSnapshot, formatUnpricedReport } from '../utils/pricing-audit.utils';
@@ -241,6 +242,36 @@ test('does not use a different level to price Empower or a corrupted gem', () =>
   ).toBe(0);
 });
 
+test('matches alternate gem names and identified Lightpoacher socket variants', () => {
+  const property = (name: string, value: string) => ({
+    name, values: [[value]], type: 0, displayMode: 0,
+  });
+  const [rune, thunder, lightpoacher, unknown] = mapItemsToPricedItems([
+    { ...regalia, name: '', baseType: 'Stormbind', typeLine: 'Rune Blast', frameType: 4,
+      properties: [property('Level', '1'), property('Quality', '+20%')] },
+    { ...regalia, name: '', baseType: 'Thunderstorm', typeLine: 'Thunderburst', frameType: 4,
+      properties: [property('Level', '1'), property('Quality', '+23%')], corrupted: true },
+    { ...regalia, name: 'Lightpoacher', typeLine: 'Great Crown', baseType: 'Great Crown', frameType: 3,
+      identified: true, explicitMods: ['Has 1 Abyssal Socket'] },
+    { ...regalia, name: '', typeLine: 'Heavy Belt', baseType: 'Heavy Belt', frameType: 3, identified: false },
+  ]);
+  const prices: IExternalPrice[] = [
+    { name: 'Stormbind', frameType: 4, level: 1, quality: 20, calculated: 2, count: 40, icon: '' },
+    { name: 'Thunderstorm', frameType: 4, level: 1, quality: 23, corrupted: true, calculated: 1, count: 40, icon: '' },
+    { name: 'Lightpoacher', frameType: 3, variant: '1 Jewel', calculated: 4, count: 100, icon: '' },
+    { name: 'Lightpoacher', frameType: 3, variant: '2 Jewels', calculated: 19, count: 100, icon: '' },
+    { name: 'Heavy Belt', frameType: 3, calculated: 9999, count: 100, icon: '' },
+  ];
+  const { pricedTabs } = auditSnapshot(
+    [{ stashTabId: 'tab', value: 0, pricedItems: [rune, thunder, lightpoacher, unknown] }], prices,
+    { lowConfidencePricing: false, totalPriceThreshold: 0, priceThreshold: 0 },
+    'Covens', pricingService.priceItem, mergeItemStacks
+  );
+  expect(pricedTabs[0].pricedItems.map(({ name, total }) => [name, total])).toEqual([
+    ['Rune Blast', 2], ['Thunderburst', 1], ['Lightpoacher', 4],
+  ]);
+});
+
 test('prices clean uninfluenced bases only at their exact item level', () => {
   const name = 'Amethyst Ring';
   const item = { ...regalia, name: '', baseType: name, typeLine: name, frameType: 0, influences: {} };
@@ -295,6 +326,47 @@ test('counts all unpriced categories and keeps the largest stacks with a fallbac
     groups: { ...audit.groups, 'no-match': { ...group, rows: group.rows.slice(0, 100) } },
   };
   expect(formatUnpricedReport(truncated, 'no-match')).toContain('Recorded stacks: 100 of 103');
+});
+
+test('prices only the corresponding Foulborn modifier combination and link bracket', () => {
+  const name = 'Foulborn Severed in Sleep';
+  const crit = 'Minions have +5% to Critical Strike Chance';
+  const might = 'Minions have 25% chance to gain [UnholyMight|Unholy Might] for 4 seconds on Kill';
+  const item = { ...regalia, name, frameType: 3, typeLine: 'Cutlass', influences: {} };
+  const [single, double, unknown, sixLink] = mapItemsToPricedItems([
+    { ...item, explicitMods: [crit] },
+    { ...item, explicitMods: [crit, might] },
+    { ...item, explicitMods: ['Minions have +99% to Chaos Resistance'] },
+    { ...item, explicitMods: [crit], sockets: Array.from({ length: 6 }, () => ({ group: 0 })) as IItem['sockets'] },
+  ]);
+  const quotes = [
+    { ...basePrice, name, basePriceKey: getFoulbornPriceKey(name, 'Minion Crit'), calculated: 5 },
+    { ...basePrice, name, basePriceKey: getFoulbornPriceKey(name, 'Minion Unholy, Minion Crit'), calculated: 9 },
+  ];
+  const prices = new Map(quotes.map((quote) => [quote.basePriceKey!, quote]));
+  expect([single, double, unknown, sixLink].map((row) => pricingService.priceItem(row, quotes, prices).total)).toEqual([5, 9, 0, 0]);
+});
+
+test('uses foil only when the regular unique has no matching quote', () => {
+  const [ring] = mapItemsToPricedItems([
+    { ...regalia, name: 'Heartbound Loop', typeLine: 'Moonstone Ring', frameType: 3, identified: true },
+  ]);
+  const foil = { name: ring.name, count: 50, icon: '', calculated: 1, frameType: 10 };
+  const regular = { ...foil, frameType: 3, calculated: 2, count: 4 };
+  const tabs = [{ stashTabId: 'tab', value: 0, pricedItems: [ring] }];
+  const settings = { lowConfidencePricing: true, totalPriceThreshold: 0, priceThreshold: 0 };
+  const run = (prices: IExternalPrice[], lowConfidencePricing: boolean) =>
+    auditSnapshot(tabs, prices, { ...settings, lowConfidencePricing }, 'Covens', pricingService.priceItem, mergeItemStacks);
+  expect(run([foil], true).pricedTabs[0].pricedItems[0]).toMatchObject({
+    calculated: 1,
+    priceMatchLabel: 'Price comparison: supporter foil',
+    priceIsEstimate: true,
+  });
+  expect(run([foil], false).audit.excludedLowConfidence).toBe(1);
+  expect(run([foil, regular], true).pricedTabs[0].value).toBe(2);
+  expect(run([foil, regular], false).audit.excludedLowConfidence).toBe(2);
+  expect(pricingService.priceItem({ ...ring, identified: false }, [foil], new Map()).total).toBe(0);
+  expect(pricingService.priceItem({ ...ring, links: 6 }, [foil], new Map()).total).toBe(0);
 });
 
 test('exports base rejection reasons without changing exact-level matching', () => {

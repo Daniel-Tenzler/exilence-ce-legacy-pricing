@@ -2,6 +2,7 @@ import { IExternalPrice } from '../interfaces/external-price.interface';
 import { IPricedItem } from '../interfaces/priced-item.interface';
 import { matchGemPrices } from '../utils/gem-price.utils';
 import { mapPriceToItem } from '../utils/price.utils';
+import { matchUniquePrices } from '../utils/unique-price.utils';
 
 export const pricingService = {
   priceItem,
@@ -24,10 +25,15 @@ function priceItem(
       item.priceListingCount = basePrice.listingCount;
       if (item.basePriceKey.startsWith('cluster:')) {
         item.priceMatchLabel = `${basePrice.name} · ${basePrice.variant} · ilvl ${basePrice.ilvl} bracket`;
+      } else if (item.basePriceKey.startsWith('foulborn:')) {
+        item.priceMatchLabel = `Foulborn variant: ${basePrice.variant}`;
       }
     }
     if (basePrice || !item.basePriceKey.startsWith('plain:')) return item;
     item.basePriceKey = undefined;
+  }
+  if (item.frameType === 3 && item.name.startsWith('Foulborn ')) {
+    return item;
   }
   if (item.name === 'Chaos Orb') {
     price = {
@@ -58,29 +64,10 @@ function priceItem(
           matchedPrices = prices.filter((p) => p.name === item.name);
         }
         break;
-      case 3: {
-        // unique
-        const itemPrices = prices.filter(
-          (p) =>
-            p.name === item.name &&
-            ((item.links < 5 && p.links !== undefined && p.links < 5) || p.links === item.links) &&
-            p.frameType === 3 &&
-            (p.variant === item.variant ||
-              p.variant === undefined ||
-              p.variant === '' ||
-              p.variant === null)
-        );
-
-        const qualityPrices = itemPrices.filter((ip) => !ip.quality || ip.quality === item.quality);
-
-        if (qualityPrices.length === 1) {
-          price = qualityPrices[0];
-        } else {
-          matchedPrices = itemPrices.filter((ip) => ip.quality === 0);
-        }
-
+      case 3: // unique
+      case 10: // supporter foil
+        matchedPrices = matchUniquePrices(item, prices);
         break;
-      }
       case 4: // gem
         matchedPrices = matchGemPrices(item, prices);
         break;
@@ -157,6 +144,13 @@ function priceItem(
     item.priceListingCount = price.listingCount;
     if (item.frameType === 4 && (item.level !== price.level || item.quality !== price.quality)) {
       item.priceMatchLabel = `Market comparison: level ${price.level}, ${price.quality ?? 0}% quality`;
+    }
+    if (item.frameType === 3 && price.frameType === 10) {
+      item.priceIsEstimate = !customPrice;
+      item.priceMatchLabel = 'Price comparison: supporter foil';
+    } else if (item.frameType === 10 && price.frameType === 3) {
+      item.priceIsEstimate = !customPrice;
+      item.priceMatchLabel = 'Price comparison: regular unique';
     }
     item = mapPriceToItem(item, modifiedPrice);
   }

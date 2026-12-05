@@ -10,6 +10,7 @@ import {
 import { IPoeNinjaItemOverview } from '../interfaces/poe-ninja/poe-ninja-item-overview.interface';
 import { getBasePriceInfo, getBasePriceKey, getPlainBasePriceKey } from '../utils/base-price.utils';
 import { getClusterPriceKey } from '../utils/cluster-price.utils';
+import { getFoulbornPriceKey } from '../utils/foulborn-price.utils';
 import {
   getExternalPriceFromNinjaCurrencyItem,
   getExternalPriceFromNinjaExchangeLine,
@@ -132,6 +133,10 @@ function getItemPrices(league: string) {
               type === 'BaseType' ? getBasePriceInfo(response.data.lines) : undefined;
             return response.data.lines.flatMap((line) => {
               const price = getExternalPriceFromNinjaItem(line, type, league);
+              if (line.itemClass === 3 && line.name.startsWith('Foulborn ')) {
+                const basePriceKey = getFoulbornPriceKey(line.name, price.variant, price.links);
+                return [{ ...price, basePriceKey }];
+              }
               if (type === 'ClusterJewel') {
                 const basePriceKey = getClusterPriceKey(
                   line.baseType,

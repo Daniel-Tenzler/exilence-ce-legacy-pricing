@@ -14,9 +14,11 @@ import {
   normalizeBaseInfluences,
 } from './base-price.utils';
 import { getStashClusterPriceKey } from './cluster-price.utils';
+import { getStashFoulbornPriceKey } from './foulborn-price.utils';
 import { getStashGemStats } from './gem-price.utils';
 import { getModifierText } from './item-text.utils';
 import { getPriceCheckModifiers } from './manual-price.utils';
+import { getAbyssUniqueVariant } from './unique-price.utils';
 
 export function mergeItemStacks(
   items: IPricedItem[],
@@ -77,9 +79,9 @@ export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
         : {};
 
     let name =
-      mapTier && item.frameType !== 3
+      mapTier && item.frameType !== 3 && item.frameType !== 10
         ? item.baseType
-        : getItemName(item.name, item.frameType !== 3 ? item.typeLine : undefined);
+        : getItemName(item.name, item.frameType !== 3 && item.frameType !== 10 ? item.typeLine : undefined);
 
     if (necropolisCoffin && item.implicitMods !== undefined && item.implicitMods.length > 0)
       name = item.implicitMods[0];
@@ -90,8 +92,11 @@ export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
       name: name,
       typeLine: item.typeLine,
       baseType: item.baseType,
+      identified: item.identified,
       priceCheckModifiers: getPriceCheckModifiers(item),
-      basePriceKey: baseInfluences
+      basePriceKey: item.frameType === 3 && name.startsWith('Foulborn ')
+        ? getStashFoulbornPriceKey(item, name, getLinks((item.sockets ?? []).map((s) => s.group)))
+        : baseInfluences
         ? getBasePriceKey(item.baseType, item.ilvl, baseInfluences)
         : getStashClusterPriceKey(item) ?? plainBase.key,
       basePriceRejection: plainBase.reason,
@@ -123,7 +128,7 @@ export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
       totalStacksize: item.maxStackSize || 1,
       variant:
         baseInfluences ??
-        getItemVariant(item.sockets ?? [], item.explicitMods, getItemName(item.name, item.typeLine)),
+        getItemVariant(item.sockets ?? [], item.explicitMods, name),
       tab: tab
         ? [
             {
@@ -287,31 +292,5 @@ export function getItemVariant(sockets: ISocket[], explicitMods: any, name: stri
     }
   }
 
-  // Abyssal
-  if (name === 'Lightpoacher') {
-    const count = sockets.filter((x) => x.sColour === 'A' || x.sColour === 'a').length;
-    return count === 1 ? count + ' Jewel' : count + ' Jewels';
-  }
-  if (name === 'Shroud of the Lightless') {
-    const count = sockets.filter((x) => x.sColour === 'A' || x.sColour === 'a').length;
-    return count === 1 ? count + ' Jewel' : count + ' Jewels';
-  }
-  if (name === 'Bubonic Trail') {
-    const count = sockets.filter((x) => x.sColour === 'A' || x.sColour === 'a').length;
-    return count === 1 ? count + ' Jewel' : count + ' Jewels';
-  }
-  if (name === 'Tombfist') {
-    const count = sockets.filter((x) => x.sColour === 'A' || x.sColour === 'a').length;
-    return count === 1 ? count + ' Jewel' : count + ' Jewels';
-  }
-  if (name === 'Hale Negator') {
-    const count = sockets.filter((x) => x.sColour === 'A' || x.sColour === 'a').length;
-    return count === 1 ? count + ' Jewel' : count + ' Jewels';
-  }
-  if (name === 'Command of the Pit') {
-    const count = sockets.filter((x) => x.sColour === 'A' || x.sColour === 'a').length;
-    return count === 1 ? count + ' Jewel' : count + ' Jewels';
-  }
-
-  return '';
+  return getAbyssUniqueVariant(name, sockets, explicitMods) ?? '';
 }
