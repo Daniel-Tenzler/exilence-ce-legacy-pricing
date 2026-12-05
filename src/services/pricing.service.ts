@@ -1,6 +1,7 @@
 import { IExternalPrice } from '../interfaces/external-price.interface';
 import { IPricedItem } from '../interfaces/priced-item.interface';
 import { matchGemPrices } from '../utils/gem-price.utils';
+import { matchSpecialMapPrices } from '../utils/map-price.utils';
 import { mapPriceToItem } from '../utils/price.utils';
 import { matchUniquePrices } from '../utils/unique-price.utils';
 
@@ -37,6 +38,7 @@ function priceItem(
   if (item.frameType === 15 || (item.frameType === 3 && item.name.startsWith('Foulborn '))) {
     return item;
   }
+  const specialMapPrices = matchSpecialMapPrices(item, prices);
   if (item.name === 'Chaos Orb') {
     price = {
       max: 1,
@@ -50,8 +52,8 @@ function priceItem(
       detailsUrl: undefined,
     };
   } else {
-    let matchedPrices;
-    switch (item.frameType) {
+    let matchedPrices: (IExternalPrice | undefined)[] | undefined = specialMapPrices;
+    if (!matchedPrices) switch (item.frameType) {
       case 0: // normal
       case 1: // magic
       case 2: // rare
@@ -153,6 +155,11 @@ function priceItem(
     } else if (item.frameType === 10 && price.frameType === 3) {
       item.priceIsEstimate = !customPrice;
       item.priceMatchLabel = 'Price comparison: regular unique';
+    } else if (specialMapPrices) {
+      item.priceIsEstimate = item.mapGeneration === undefined;
+      item.priceMatchLabel = item.priceIsEstimate
+        ? `Atlas generation unknown; estimated using ${price.variant}`
+        : `Atlas generation ${item.mapGeneration}`;
     }
     item = mapPriceToItem(item, modifiedPrice);
   }
@@ -161,6 +168,13 @@ function priceItem(
     ...item,
     ...modifiedPrice,
     ...(item.frameType === 4 && { name: item.name, level: item.level, quality: item.quality }),
+    ...(specialMapPrices && {
+      name: item.name,
+      tier: item.tier,
+      ilvl: item.ilvl,
+      variant: item.variant,
+      mapGeneration: item.mapGeneration,
+    }),
     corrupted: item.corrupted,
     icon: item.icon,
     frameType: item.frameType,

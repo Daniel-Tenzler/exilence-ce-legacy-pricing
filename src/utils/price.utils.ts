@@ -12,6 +12,7 @@ import { IPricedItem } from '../interfaces/priced-item.interface';
 import { ISparklineDataPoint } from '../interfaces/sparkline-data-point.interface';
 import AppConfig from './../config/app.config';
 import { getNinjaLeagueUrl, getNinjaTypeUrl } from './ninja.utils';
+import { getMapGeneration } from './map-price.utils';
 
 export function getExternalPriceFromWatchItem(
   item: IPoeWatchCombinedPriceItemData
@@ -52,6 +53,8 @@ export function getExternalPriceFromNinjaItem(
   // e.g "Map (Tier 16)", which matches the ingame baseType for maps
   const mapTierMatch = / \(Tier (\d+)\)$/.exec(item.name);
   const sparkLine = item.sparkLine ?? item.sparkline;
+  const isBlightMap = type === 'BlightedMap' || type === 'BlightRavagedMap';
+  const generation = isBlightMap ? /^(?:,\s*)?Gen-(\d+)$/i.exec(item.variant ?? '') : null;
   return {
     name: item.name,
     icon: item.icon,
@@ -69,6 +72,10 @@ export function getExternalPriceFromNinjaItem(
     tier: item.mapTier ?? (mapTierMatch ? +mapTierMatch[1] : 0),
     count: item.count ?? 0,
     listingCount: item.listingCount,
+    priceCategory: isBlightMap ? type : undefined,
+    mapGeneration: isBlightMap
+      ? getMapGeneration(item.icon) ?? (generation ? Number(generation[1]) : undefined)
+      : undefined,
     quality: item.gemQuality ?? 0,
     detailsUrl: detailsUrl,
     sparkLine: item.count > 10 ? sparkLine : item.lowConfidenceSparkline ?? sparkLine,
@@ -287,12 +294,14 @@ export function excludeLegacyMaps(prices: IExternalPrice[]) {
   const genRegex = /^, Gen-(\d+)$/;
   let latestGen = 0;
   prices.forEach((p) => {
+    if (p.priceCategory === 'BlightedMap' || p.priceCategory === 'BlightRavagedMap') return;
     const match = genRegex.exec(p.variant ?? '');
     if (match && +match[1] > latestGen) {
       latestGen = +match[1];
     }
   });
   return prices.filter((p) => {
+    if (p.priceCategory === 'BlightedMap' || p.priceCategory === 'BlightRavagedMap') return true;
     const match = genRegex.exec(p.variant ?? '');
     return !match || +match[1] === latestGen;
   });

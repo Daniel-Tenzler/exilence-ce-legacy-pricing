@@ -2,6 +2,7 @@ import { IExternalPrice } from '../interfaces/external-price.interface';
 import { IPricedItem } from '../interfaces/priced-item.interface';
 import { IStashTabSnapshot } from '../interfaces/stash-tab-snapshot.interface';
 import { getGemPriceName, matchGemPrices } from './gem-price.utils';
+import { matchSpecialMapPrices } from './map-price.utils';
 import { matchUniquePrices } from './unique-price.utils';
 
 export type PricingIssue =
@@ -201,6 +202,7 @@ export function auditSnapshot(
                 ? `Gem level ${item.level || 'unknown'}, quality ${item.quality}%`
                 : '',
               item.tier ? `Map tier ${item.tier}` : '',
+              item.mapGeneration ? `Atlas generation ${item.mapGeneration}` : '',
               item.corrupted ? 'Corrupted' : '',
               item.variant ? `Variant: ${item.variant}` : '',
             ].filter(Boolean)
@@ -231,7 +233,7 @@ export function auditSnapshot(
         ? matchGemPrices(item, candidates)
         : (item.frameType === 3 || item.frameType === 10) && !item.basePriceKey && !item.name.startsWith('Foulborn ')
         ? matchUniquePrices(item, candidates)
-        : undefined;
+          : matchSpecialMapPrices(item, candidates);
       const eligible = specificMatches
         ? specificMatches.length === 1
           ? specificMatches.filter(isEligible)

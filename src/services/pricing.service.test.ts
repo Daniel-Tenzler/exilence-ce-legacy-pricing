@@ -8,7 +8,7 @@ import { getBasePriceInfo, getBasePriceKey, getPlainBasePriceKey } from '../util
 import { getClusterPriceKey } from '../utils/cluster-price.utils';
 import { getFoulbornPriceKey } from '../utils/foulborn-price.utils';
 import { mapItemsToPricedItems, mergeItemStacks } from '../utils/item.utils';
-import { dedupePrices, findPrice } from '../utils/price.utils';
+import { dedupePrices, excludeLegacyMaps, findPrice } from '../utils/price.utils';
 import { auditSnapshot, formatUnpricedReport } from '../utils/pricing-audit.utils';
 import { getVisceraPriceKey } from '../utils/viscera-price.utils';
 import { pricingService } from './pricing.service';
@@ -241,6 +241,35 @@ test('does not use a different level to price Empower or a corrupted gem', () =>
       new Map()
     ).total
   ).toBe(0);
+});
+
+test('matches Blighted Maps by generation and keeps fallback estimates out of Core value', () => {
+  const name = 'Blighted Map (Tier 16)';
+  const [exact, unknown, missing] = mapItemsToPricedItems(
+    [20, undefined, 77].map((generation) => ({
+      ...regalia,
+      name: '',
+      typeLine: name,
+      baseType: name,
+      icon: generation
+        ? `https://web.poecdn.com/gen/image/${btoa(JSON.stringify([28, 14, { mn: generation }]))}/hash/map.png`
+        : 'https://web.poecdn.com/image/map.png',
+    }))
+  );
+  expect(mergeItemStacks([exact, unknown, missing])).toHaveLength(3);
+  const prices: IExternalPrice[] = [
+    { name, tier: 16, priceCategory: 'BlightedMap', variant: ', Gen-20', mapGeneration: 20, count: 15, calculated: 20, icon: '' },
+    { name, tier: 16, priceCategory: 'BlightedMap', variant: 'Gen-24', mapGeneration: 24, count: 40, calculated: 24, icon: '' },
+    { name, tier: 16, priceCategory: 'BlightedMap', variant: 'Ritual', mapGeneration: 10, count: 4, calculated: 900, icon: '' },
+  ];
+  const tabs = [{ stashTabId: 'maps', value: 0, pricedItems: [exact, unknown, missing] }];
+  const settings = { lowConfidencePricing: true, totalPriceThreshold: 0, priceThreshold: 0 };
+  const run = (lowConfidencePricing: boolean) =>
+    auditSnapshot(tabs, excludeLegacyMaps(prices), { ...settings, lowConfidencePricing }, 'Standard', pricingService.priceItem, mergeItemStacks);
+  expect(run(true).audit).toMatchObject({ higherConfidence: 20, includedLowConfidence: 24 });
+  expect(run(true).audit.groups['no-match'].stacks).toBe(1);
+  expect(run(false).audit.excludedLowConfidence).toBe(24);
+  expect(run(true).pricedTabs[0].pricedItems[1].mapGeneration).toBeUndefined();
 });
 
 test('matches alternate gem names and identified Lightpoacher socket variants', () => {

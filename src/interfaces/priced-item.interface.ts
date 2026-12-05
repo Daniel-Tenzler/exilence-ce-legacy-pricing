@@ -17,6 +17,7 @@ export interface IPricedItem {
   priceMatchLabel?: string;
   priceIsEstimate?: boolean;
   priceCheckModifiers?: string[];
+  mapGeneration?: number;
   frameType: number;
   total: number;
   calculated: number;
