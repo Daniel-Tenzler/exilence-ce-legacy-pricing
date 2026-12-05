@@ -14,6 +14,7 @@ import {
   normalizeBaseInfluences,
 } from './base-price.utils';
 import { getStashClusterPriceKey } from './cluster-price.utils';
+import { getStashCommodityName, getStashFrameType } from './commodity-price.utils';
 import { getStashFoulbornPriceKey } from './foulborn-price.utils';
 import { getStashGemStats } from './gem-price.utils';
 import { getModifierText } from './item-text.utils';
@@ -67,7 +68,9 @@ export function parseTabNames(tabs: ICompactTab[]) {
 }
 
 export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
-  return items.map((item: IItem) => {
+  return items.map((stashItem) => {
+    const frameType = getStashFrameType(stashItem);
+    const item = stashItem.frameType === frameType ? stashItem : { ...stashItem, frameType };
     const mapTier =
       item.properties !== null && item.properties !== undefined ? getMapTier(item.properties) : 0;
     const blighted = item.typeLine.indexOf('Blighted ') > -1;
@@ -95,7 +98,8 @@ export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
     const mappedItem = {
       uuid: uuidv4(),
       itemId: item.id,
-      name: (viscera ? item.typeLine?.trim() || item.baseType : blightMapName) ?? name,
+      name: (viscera ? item.typeLine?.trim() || item.baseType : blightMapName) ??
+        getStashCommodityName(item, frameType) ?? name,
       typeLine: item.typeLine,
       baseType: item.baseType,
       identified: item.identified,

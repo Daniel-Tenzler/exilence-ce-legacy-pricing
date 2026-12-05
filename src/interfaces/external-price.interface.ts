@@ -26,6 +26,8 @@ export interface IExternalPrice {
   count: number;
   listingCount?: number;
   priceCategory?: string;
+  priceMatchLabel?: string;
+  exchangeVolume?: number;
   mapGeneration?: number;
   detailsUrl?: string;
   customPrice?: number;

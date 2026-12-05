@@ -1,6 +1,7 @@
 import { IExternalPrice } from '../interfaces/external-price.interface';
 import { IPricedItem } from '../interfaces/priced-item.interface';
 import { IStashTabSnapshot } from '../interfaces/stash-tab-snapshot.interface';
+import { matchCommodityPrices } from './commodity-price.utils';
 import { getGemPriceName, matchGemPrices } from './gem-price.utils';
 import { matchSpecialMapPrices } from './map-price.utils';
 import { matchUniquePrices } from './unique-price.utils';
@@ -20,6 +21,7 @@ export interface PricingAuditRow {
   match?: string;
   count?: number;
   listingCount?: number;
+  exchangeVolume?: number;
   detailsUrl?: string;
   category?: string;
   baseType?: string;
@@ -198,6 +200,7 @@ export function auditSnapshot(
           : undefined),
       count: item.priceObservationCount,
       listingCount: item.priceListingCount,
+      exchangeVolume: item.priceObservationCount === undefined ? undefined : item.exchangeVolume,
       detailsUrl: item.detailsUrl,
       ...(category && {
         baseType: item.baseType || item.typeLine,
@@ -241,7 +244,8 @@ export function auditSnapshot(
         ? matchGemPrices(item, candidates)
         : (item.frameType === 3 || item.frameType === 10) && !item.basePriceKey && !item.name.startsWith('Foulborn ')
         ? matchUniquePrices(item, candidates)
-          : matchSpecialMapPrices(item, item.templeRooms ? templeQuotes : candidates);
+         : matchSpecialMapPrices(item, item.templeRooms ? templeQuotes : candidates) ??
+           matchCommodityPrices(item, candidates);
       const eligible = specificMatches
         ? specificMatches.length === 1
           ? specificMatches.filter(isEligible)

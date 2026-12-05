@@ -55,7 +55,9 @@ export default function PricingAuditPanel({ audit, openLink, copyText }: Props) 
       </span>
       <span style={{ fontVariantNumeric: 'tabular-nums' }}>
         {row.value > 0 && <strong>{format(row.value)}</strong>}
-        {row.count !== undefined && <> · {row.count} observations</>}
+        {row.exchangeVolume !== undefined
+          ? <> · {Number(row.exchangeVolume.toPrecision(3)).toLocaleString()}c exchange volume</>
+          : row.count !== undefined && <> · {row.count} observations</>}
         {row.listingCount !== undefined && <> · {row.listingCount} listings</>}
         {row.detailsUrl && (
           <>
@@ -94,8 +96,8 @@ export default function PricingAuditPanel({ audit, openLink, copyText }: Props) 
         <span>Combined included: <strong>{format(audit.higherConfidence + audit.includedLowConfidence)}</strong></span>
       </div>
       <div style={{ opacity: 0.8, fontSize: '0.85rem' }}>
-        Low confidence includes approximate matches and quotes with 10 or fewer poe.ninja
-        observations. The history shows the combined included value.
+        Low confidence includes approximate matches, thin card or essence exchange activity, and
+        quotes with 10 or fewer poe.ninja observations. The history shows the combined included value.
       </div>
       {groups.map(([key, title]) => {
         const group = audit.groups[key];

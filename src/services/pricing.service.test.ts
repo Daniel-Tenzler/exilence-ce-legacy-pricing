@@ -6,9 +6,10 @@ import { IItem } from '../interfaces/item.interface';
 import { IPoeNinjaItemOverviewLine } from '../interfaces/poe-ninja/poe-ninja-item-overview-line.interface';
 import { getBasePriceInfo, getBasePriceKey, getPlainBasePriceKey } from '../utils/base-price.utils';
 import { getClusterPriceKey } from '../utils/cluster-price.utils';
+import { addCurrencyConversions } from '../utils/commodity-price.utils';
 import { getFoulbornPriceKey } from '../utils/foulborn-price.utils';
 import { mapItemsToPricedItems, mergeItemStacks } from '../utils/item.utils';
-import { dedupePrices, excludeLegacyMaps, findPrice } from '../utils/price.utils';
+import { dedupePrices, excludeLegacyMaps, findPrice, getExternalPriceFromNinjaExchangeLine } from '../utils/price.utils';
 import { auditSnapshot, formatUnpricedReport } from '../utils/pricing-audit.utils';
 import { getVisceraPriceKey } from '../utils/viscera-price.utils';
 import { pricingService } from './pricing.service';
@@ -319,6 +320,51 @@ test('uses the single highest-priced open room on a Chronicle and excludes block
   expect(pricingService.priceItem(propertyRooms, prices, new Map()).total).toBe(100);
 });
 
+test('prices normalized exchange items and includes thin trades only when configured', () => {
+  const [card, essence] = mapItemsToPricedItems([
+    { ...regalia, name: 'The Warlord', typeLine: 'The Warlord', frameType: undefined!, frameTypeId: 'DivinationCard' },
+    { ...regalia, name: '[Woe|Wailing Essence of Woe]', typeLine: 'Wailing Essence of Woe',
+      frameType: undefined!, frameTypeId: 'Currency', stackSize: 3 },
+  ]);
+  const quote = (name: string, category: string, value: number, volume: number) =>
+    getExternalPriceFromNinjaExchangeLine(
+      { id: name, primaryValue: value, volumePrimaryValue: volume }, { id: name, name }, category, 'Covens'
+    );
+  const prices = [
+    quote('The Warlord', 'DivinationCard', 10, 8.33),
+    quote('Wailing Essence of Woe', 'Essence', 1, 0.1667),
+    { ...quote('Wailing Essence of Woe', 'Currency', 99, 99), priceCategory: undefined },
+  ];
+  const check = (lowConfidencePricing: boolean) => auditSnapshot(
+    [{ stashTabId: 'tab', value: 0, pricedItems: [card, essence] }],
+    prices,
+    { lowConfidencePricing, totalPriceThreshold: 0, priceThreshold: 0 },
+    'Covens', pricingService.priceItem, mergeItemStacks
+  );
+  expect(check(false).audit.groups['low-confidence'].rows).toEqual([
+    expect.objectContaining({ name: 'The Warlord', value: 10, exchangeVolume: 8.33 }),
+    expect.objectContaining({ name: 'Wailing Essence of Woe', value: 3, exchangeVolume: 0.1667 }),
+  ]);
+  expect(check(true).pricedTabs[0].value).toBe(13);
+});
+
+test('values shards from live parent quotes without displacing an observed shard price', () => {
+  const [shard, fragment] = mapItemsToPricedItems([
+    { ...regalia, name: '', typeLine: 'Transmutation Shard', frameType: 5, stackSize: 10 },
+    { ...regalia, name: '', typeLine: 'Scroll Fragment', frameType: 5 },
+  ]);
+  const prices = addCurrencyConversions([
+    { name: 'Orb of Transmutation', calculated: 0.07, icon: '', count: 100 },
+    { name: 'Scroll of Wisdom', calculated: 0.02, icon: '', count: 100 },
+  ]);
+  expect(pricingService.priceItem({ ...shard }, prices, new Map())).toMatchObject({
+    total: 0.035, priceIsEstimate: true, priceMatchLabel: 'Conversion estimate: 20 → 1 Orb of Transmutation',
+  });
+  expect(pricingService.priceItem(fragment, prices, new Map()).total).toBe(0.004);
+  const direct = { name: shard.name, calculated: 0.01, icon: '', count: 35, frameType: 5 };
+  expect(pricingService.priceItem(shard, [...prices, direct], new Map()).total).toBe(0.1);
+});
+
 test('matches alternate gem names and identified Lightpoacher socket variants', () => {
   const property = (name: string, value: string) => ({
     name, values: [[value]], type: 0, displayMode: 0,
@@ -494,6 +540,17 @@ test('matches marked-up gem properties, visceras and multi-line cluster enchants
     '8 passives',
     75
   ));
+});
+
+test('matches divination cards by category regardless of their icon', () => {
+  const [card] = mapItemsToPricedItems([
+    { ...regalia, name: '', typeLine: 'Lucky Connections', frameType: 6, stackSize: 3 },
+  ]);
+  const quote = { name: card.name, count: 15, icon: '', calculated: 2, priceCategory: 'DivinationCard' };
+  expect(pricingService.priceItem(card, [quote], new Map()).total).toBe(6);
+  expect(
+    pricingService.priceItem(card, [{ ...quote, priceCategory: 'Currency', icon: 'InventoryIcon.png' }], new Map()).total
+  ).toBe(0);
 });
 
 test('uses foil only when the regular unique has no matching quote', () => {

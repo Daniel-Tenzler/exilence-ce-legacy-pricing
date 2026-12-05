@@ -11,6 +11,7 @@ import { IPoeWatchCombinedPriceItemData } from '../interfaces/poe-watch/poe-watc
 import { IPricedItem } from '../interfaces/priced-item.interface';
 import { ISparklineDataPoint } from '../interfaces/sparkline-data-point.interface';
 import AppConfig from './../config/app.config';
+import { getExchangeObservationCount } from './commodity-price.utils';
 import { getNinjaLeagueUrl, getNinjaTypeUrl } from './ninja.utils';
 import { getMapGeneration } from './map-price.utils';
 
@@ -83,8 +84,7 @@ export function getExternalPriceFromNinjaItem(
 }
 
 const poeCdnBaseUrl = 'https://web.poecdn.com';
-// every divination card shares the same inventory art; the exchange overview carries
-// no per-card image, and the pricing service identifies cards by 'Inventory' in the icon
+// Use the generic card art when the exchange does not provide an image.
 const divinationCardIcon = `${poeCdnBaseUrl}/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvRGl2aW5hdGlvbi9JbnZlbnRvcnlJY29uIiwidyI6MSwiaCI6MSwic2NhbGUiOjF9XQ/f34bf8cbb5/InventoryIcon.png`;
 
 export function getExternalPriceFromNinjaExchangeLine(
@@ -113,16 +113,14 @@ export function getExternalPriceFromNinjaExchangeLine(
     elder: false,
     shaper: false,
     level: 0,
-    frameType: 5,
+    frameType: type === 'DivinationCard' ? 6 : 5,
+    priceCategory: type,
     ilvl: 0,
     corrupted: false,
     totalStacksize: 0,
     tier: 0,
-    // the exchange overview has no observation count; approximate one from traded
-    // volume, but never below the low-confidence threshold since these prices come
-    // from completed ingame currency-exchange trades rather than listings
-    count:
-      calculated > 0 ? Math.max(11, Math.round((line.volumePrimaryValue ?? 0) / calculated)) : 0,
+    exchangeVolume: type === 'DivinationCard' || type === 'Essence' ? line.volumePrimaryValue : undefined,
+    count: getExchangeObservationCount(type, calculated, line.volumePrimaryValue),
     quality: 0,
     detailsUrl: detailsUrl,
     sparkLine: line.sparkline,

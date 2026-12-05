@@ -1,5 +1,6 @@
 import { IExternalPrice } from '../interfaces/external-price.interface';
 import { IPricedItem } from '../interfaces/priced-item.interface';
+import { matchCommodityPrices } from '../utils/commodity-price.utils';
 import { matchGemPrices } from '../utils/gem-price.utils';
 import { matchSpecialMapPrices } from '../utils/map-price.utils';
 import { mapPriceToItem } from '../utils/price.utils';
@@ -52,7 +53,8 @@ function priceItem(
       detailsUrl: undefined,
     };
   } else {
-    let matchedPrices: (IExternalPrice | undefined)[] | undefined = specialMapPrices;
+    let matchedPrices: (IExternalPrice | undefined)[] | undefined =
+      specialMapPrices ?? matchCommodityPrices(item, prices);
     if (!matchedPrices) switch (item.frameType) {
       case 0: // normal
       case 1: // magic
@@ -97,13 +99,6 @@ function priceItem(
           matchedPrices = prices.filter((p) => p.name === item.name);
         }
         break;
-      case 6: {
-        // divination card
-        matchedPrices = prices.filter(
-          (p) => p.name === item.name && p.icon.indexOf('Inventory') > -1
-        );
-        break;
-      }
       case 8: {
         // prophecy
         matchedPrices = prices.filter(
@@ -158,6 +153,9 @@ function priceItem(
     } else if (price.priceCategory === 'IncursionTemple') {
       item.priceIsEstimate = true;
       item.priceMatchLabel = `Open room estimate: ${price.name}`;
+    } else if (price.priceCategory === 'CurrencyConversion') {
+      item.priceIsEstimate = !customPrice;
+      item.priceMatchLabel = price.priceMatchLabel;
     } else if (specialMapPrices) {
       item.priceIsEstimate = item.mapGeneration === undefined;
       item.priceMatchLabel = item.priceIsEstimate

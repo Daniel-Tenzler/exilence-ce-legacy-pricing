@@ -12,6 +12,7 @@ export interface IPricedItem {
   identified?: boolean;
   basePriceInfo?: IBasePriceInfo;
   priceObservationCount?: number;
+  exchangeVolume?: number;
   priceListingCount?: number;
   priceAmbiguous?: boolean;
   priceMatchLabel?: string;

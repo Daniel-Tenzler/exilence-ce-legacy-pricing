@@ -10,6 +10,7 @@ import {
 import { IPoeNinjaItemOverview } from '../interfaces/poe-ninja/poe-ninja-item-overview.interface';
 import { getBasePriceInfo, getBasePriceKey, getPlainBasePriceKey } from '../utils/base-price.utils';
 import { getClusterPriceKey } from '../utils/cluster-price.utils';
+import { addCurrencyConversions } from '../utils/commodity-price.utils';
 import { getFoulbornPriceKey } from '../utils/foulborn-price.utils';
 import { getVisceraPriceKey } from '../utils/viscera-price.utils';
 import {
@@ -71,6 +72,8 @@ function getExchangeCategories() {
     'Runegraft',
     'DjinnCoin',
     'Astrolabe',
+    'Thread',
+    'EnshroudingCrystal',
   ];
   return categories;
 }
@@ -214,7 +217,7 @@ function getExchangePrices(league: string) {
             (response.data.items ?? []).forEach((item) => {
               itemsById[item.id] = item;
             });
-            return response.data.lines.map((line) => {
+            const prices = response.data.lines.map((line) => {
               return getExternalPriceFromNinjaExchangeLine(
                 line,
                 itemsById[line.id],
@@ -222,6 +225,7 @@ function getExchangePrices(league: string) {
                 league
               ) as IExternalPrice;
             });
+            return type === 'Currency' ? addCurrencyConversions(prices) : prices;
           } else {
             return []; // no prices found on ninja
           }
