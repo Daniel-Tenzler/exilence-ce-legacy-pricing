@@ -1,5 +1,5 @@
 import { action, makeObservable, observable } from 'mobx';
-import { fromStream } from 'mobx-utils';
+import { fromStream } from '../utils/rxjs.utils';
 
 import { RootStore } from './rootStore';
 

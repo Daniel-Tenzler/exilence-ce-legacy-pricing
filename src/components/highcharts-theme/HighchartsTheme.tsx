@@ -1,5 +1,5 @@
 import { useTheme } from '@mui/material';
-import Highcharts from 'highcharts';
+import Highcharts from 'highcharts/esm/highcharts.js';
 
 import { highchartsColors } from '../../assets/themes/exilence-theme';
 

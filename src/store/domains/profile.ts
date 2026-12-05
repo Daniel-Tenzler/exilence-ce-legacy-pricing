@@ -1,7 +1,7 @@
 import { AxiosError } from 'axios';
 import { action, computed, makeObservable, observable, runInAction } from 'mobx';
 import { persist } from 'mobx-persist';
-import { fromStream } from 'mobx-utils';
+import { fromStream } from '../../utils/rxjs.utils';
 import moment from 'moment';
 import { forkJoin, from, of } from 'rxjs';
 import {

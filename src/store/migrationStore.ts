@@ -5,7 +5,7 @@ import { forkJoin, from, Observable, of } from 'rxjs';
 import { catchError, concatMap, switchMap } from 'rxjs/operators';
 
 import { RootStore } from './rootStore';
-import { fromStream } from 'mobx-utils';
+import { fromStream } from '../utils/rxjs.utils';
 import { rootStore } from '..';
 
 export class MigrationStore {

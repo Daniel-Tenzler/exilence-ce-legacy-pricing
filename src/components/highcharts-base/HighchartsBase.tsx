@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
-import Highcharts from 'highcharts';
+import Highcharts from 'highcharts/esm/highcharts.js';
+import 'highcharts/esm/modules/accessibility.js';
 import HighchartsReact from 'highcharts-react-official';
 
 type HighchartsBaseProps = {

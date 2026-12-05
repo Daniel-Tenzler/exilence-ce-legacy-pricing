@@ -156,7 +156,9 @@ function getLeagues(
   realm: string = 'pc'
 ): Observable<AxiosResponse<ILeague[]>> {
   const parameters = `?type=${type}&compact=${compact}${getRealmParam(realm)}`;
-  return axios.get<ILeague[]>(apiUrl + '/leagues' + parameters, { headers: null });
+  return axios.get<ILeague[]>(apiUrl + '/leagues' + parameters, {
+    headers: { Authorization: false },
+  });
 }
 
 function getCharacters(): Observable<AxiosResponse<ICharacterListResponse>> {

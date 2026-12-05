@@ -5,34 +5,34 @@
   "dependencies": {
     "@emotion/react": "^11.4.1",
     "@emotion/styled": "^11.3.0",
-    "@microsoft/signalr": "^5.0.10",
-    "@microsoft/signalr-protocol-msgpack": "^5.0.10",
+    "@microsoft/signalr": "^7.0.14",
+    "@microsoft/signalr-protocol-msgpack": "^7.0.14",
     "@mui/icons-material": "^5.0.1",
     "@mui/lab": "5.0.0-alpha.49",
     "@mui/material": "^5.0.2",
     "@mui/styles": "^5.0.1",
     "@rehooks/component-size": "^1.0.3",
-    "@sentry/browser": "^6.13.3",
-    "@sentry/electron": "^2.5.4",
-    "@sentry/react": "^6.13.3",
+    "@sentry/browser": "~10.40.0",
+    "@sentry/electron": "^8.5.0",
+    "@sentry/react": "~10.40.0",
     "@types/react": "^17.0.26",
     "@types/reactour": "^1.13.1",
     "@types/universal-analytics": "^0.4.3",
-    "axios": "^0.21.1",
-    "axios-observable": "^1.1.2",
+    "axios": "^1.22.0",
+    "axios-observable": "^2.1.0",
     "cli-truncate": "^3.1.0",
     "clsx": "^1.0.4",
-    "electron-devtools-installer": "^3.1.1",
+    "electron-devtools-installer": "^4.0.0",
     "electron-is-dev": "^1.1.0",
     "electron-log": "^4.3.2",
-    "electron-updater": "^4.3.8",
+    "electron-updater": "^6.8.11",
     "electron-window-state": "^5.0.3",
     "export-to-csv": "^0.2.1",
     "formik": "^2.0.8",
-    "highcharts": "^9.0.0",
+    "highcharts": "^13.1.1",
     "highcharts-react-official": "^3.0.0",
     "html-to-image": "^1.6.2",
-    "i18next": "^19.8.2",
+    "i18next": "^27.2.11",
     "i18next-xhr-backend": "^3.2.0",
     "limiter": "^2.1.0",
     "localforage": "^1.7.3",
@@ -46,36 +46,32 @@
     "react": "^17.0.1",
     "react-dom": "^17.0.1",
     "react-i18next": "^11.7.3",
-    "react-markdown": "^5.0.2",
-    "react-number-format": "^4.3.1",
+    "react-markdown": "^8.0.7",
+    "react-number-format": "^4.9.4",
     "react-router": "^5.1.2",
     "react-router-dom": "^5.1.2",
-    "react-scripts": "^4.0.3",
-    "react-table": "^7.6.0",
+    "react-table": "^7.8.0",
     "react-toastify": "^8.0.3",
     "reactour": "^1.18.3",
-    "rxjs": "^6.5.3",
-    "rxjs-ratelimiter": "^1.0.1",
-    "sass": "^1.32.12",
+    "rxjs": "7.8.2",
     "styled-components": "^5.2.0",
     "tslib": "^2.0.3",
     "typeface-roboto": "1.1.13",
-    "typescript": "^4.0.3",
-    "universal-analytics": "^0.4.20",
-    "uuid": "^8.3.1",
+    "universal-analytics": "^0.5.4",
+    "uuid": "^14.0.3",
     "victory": "^36.0.1",
     "yup": "^0.29.3"
   },
   "main": "build/electron/main.js",
   "homepage": ".",
   "scripts": {
-    "react-start": "react-scripts start",
-    "react-build": "react-scripts build",
-    "react-test": "react-scripts test --env=jsdom",
-    "react-eject": "react-scripts eject",
+    "react-start": "vite --port 3000 --strictPort",
+    "react-build": "tsc --noEmit && vite build",
+    "react-test": "vitest",
+    "test": "vitest run",
     "electron-build": "electron-builder",
     "release": "npm run react-build && tsc -p electron && electron-builder --publish=never",
-    "start": "concurrently \"cross-env BROWSER=none npm run react-start\" \"wait-on http://localhost:3000 && tsc -p electron -w\" \"wait-on http://localhost:3000 && tsc -p electron && electron .\"",
+    "start": "tsc -p electron && concurrently --kill-others \"npm run react-start\" \"tsc -p electron -w\" \"wait-on http://localhost:3000 && electron .\"",
     "build": "npm run react-build && tsc -p electron && electron-build",
     "smoke-build-linux": "npm run react-build && tsc -p electron && electron-builder -l --publish=never",
     "smoke-build-mac": "npm run react-build && tsc -p electron && electron-builder -m --publish=never",
@@ -83,49 +79,42 @@
     "eslint": "eslint \"./**/*.{js,jsx,ts,tsx}\"",
     "prettier": "prettier \"./**/*.{js,jsx,ts,tsx}\""
   },
-  "eslintConfig": {
-    "extends": "react-app"
-  },
   "devDependencies": {
+    "@eslint/eslintrc": "3.3.6",
+    "@eslint/js": "9.39.5",
     "@types/electron-is-dev": "^1.1.1",
-    "@types/jest": "26.0.15",
-    "@types/node": "14.14.2",
+    "@types/node": "^24.9.0",
     "@types/react-dom": "^17.0.9",
     "@types/react-router-dom": "^5.1.6",
-    "@types/react-table": "^7.0.24",
+    "@types/react-table": "7.0.24",
     "@types/uuid": "^8.3.0",
     "@types/yup": "^0.29.8",
-    "@typescript-eslint/eslint-plugin": "^4.5.0",
-    "@typescript-eslint/parser": "^4.5.0",
+    "@typescript-eslint/eslint-plugin": "8.74.0",
+    "@typescript-eslint/parser": "8.74.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "chokidar": "^3.5.1",
-    "concurrently": "^5.0.0",
-    "cross-env": "^7.0.2",
-    "electron": "^15.1.0",
-    "electron-builder": "^23.0.2",
+    "concurrently": "^10.1.0",
+    "electron": "^45.6.1",
+    "electron-builder": "27.0.0-alpha.16",
     "electron-reload": "^2.0.0-alpha.1",
-    "eslint": "^7.11.0",
-    "eslint-config-airbnb": "^18.0.1",
+    "eslint": "9.39.5",
     "eslint-config-prettier": "^6.13.0",
     "eslint-plugin-prettier": "^3.1.4",
     "eslint-plugin-react": "^7.15.0",
     "eslint-plugin-simple-import-sort": "^5.0.3",
+    "globals": "17.0.0",
+    "jsdom": "~29.0.2",
     "prettier": "^2.1.2",
-    "wait-on": "^5.3.0"
+    "sass": "^1.108.2",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "wait-on": "^9.5.1"
   },
   "build": {
     "extends": null,
-    "generateUpdatesFilesForAllChannels": true,
     "productName": "Exilence CE",
     "appId": "com.exilence.exilence-ce-app",
-    "files": [
-      "build/**/*",
-      "public/icon.*",
-      "public/icon512x512.*"
-    ],
-    "extraFiles": [
-      "public/i18n/**/*",
-      "public/overlays/**/*"
-    ],
     "directories": {
       "buildResources": "src/assets/*"
     },
@@ -156,6 +145,21 @@
       "schemes": [
         "exilence"
       ]
+    },
+    "fileOptions": {
+      "files": [
+        "build/**/*",
+        "public/icon.*",
+        "public/icon512x512.*"
+      ],
+      "extraFiles": [
+        "public/i18n/**/*",
+        "public/overlays/**/*"
+      ]
+    },
+    "electronUpdaterCompatibility": "6.x",
+    "toolsets": {
+      "nsis": "0.0.0"
     }
   },
   "browserslist": {
@@ -170,7 +174,12 @@
       "last 1 safari version"
     ]
   },
-  "volta": {
-    "node": "14.16.1"
+  "engines": {
+    "node": "^22.13.0 || ^24.0.0 || >=26.0.0",
+    "npm": ">=10"
+  },
+  "overrides": {
+    "tar": "8.1.3",
+    "debug@0.x": "2.6.9"
   }
 }

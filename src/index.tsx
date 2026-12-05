@@ -15,7 +15,7 @@ import React, { Suspense, useEffect } from 'react';
 import ReactDOM from 'react-dom';
 import { HashRouter as Router, Redirect, Route } from 'react-router-dom';
 import 'react-toastify/dist/ReactToastify.min.css';
-import ua, { Visitor } from 'universal-analytics';
+import type { Visitor } from 'universal-analytics';
 import './assets/styles/reactour.scss';
 import exilenceTheme from './assets/themes/exilence-theme';
 import AnnouncementDialogContainer from './components/announcement-dialog/AnnouncementDialogContainer';
@@ -169,7 +169,7 @@ const renderApp = () => {
           }
         }
       }
-      visitor = ua(AppConfig.trackingId, rootStore.uiStateStore.userId);
+      visitor = window.createAnalyticsVisitor(AppConfig.trackingId, rootStore.uiStateStore.userId);
       ReactDOM.render(<App />, document.getElementById('root'));
     })
     .catch((err: Error) => {

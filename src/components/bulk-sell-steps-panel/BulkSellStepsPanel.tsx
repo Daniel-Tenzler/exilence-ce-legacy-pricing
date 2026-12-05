@@ -49,13 +49,13 @@ const BulkSellStepsPanel = () => {
       }
       toBlob(table)
         .then(function (blob) {
+          if (!blob) throw new Error('Could not generate an image from the items table');
+
           const type = 'text/plain';
           const textBlob = new Blob([uiStateStore!.bulkSellGeneratedMessage], { type });
 
           navigator.clipboard
-            // @ts-ignore
             .write([
-              // @ts-ignore
               new ClipboardItem({
                 'image/png': blob,
                 'text/plain': textBlob,

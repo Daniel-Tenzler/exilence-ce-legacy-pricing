@@ -1,7 +1,7 @@
 import axios, { AxiosError, AxiosResponse } from 'axios';
-import { forkJoin, from, Observable, of, throwError } from 'rxjs';
-import RateLimiter from 'rxjs-ratelimiter';
-import { catchError, map } from 'rxjs/operators';
+import { RateLimiter } from 'limiter';
+import { defer, forkJoin, Observable, of, throwError } from 'rxjs';
+import { catchError, map, switchMap } from 'rxjs/operators';
 import { IExternalPrice } from '../interfaces/external-price.interface';
 import {
   IPoeNinjaExchangeOverview,
@@ -15,7 +15,7 @@ import {
 } from '../utils/price.utils';
 import { IPoeNinjaCurrencyOverview } from './../interfaces/poe-ninja/poe-ninja-currency-overview.interface';
 
-const rateLimiter = new RateLimiter(1, 1);
+const rateLimiter = new RateLimiter({ tokensPerInterval: 1, interval: 1 });
 const apiUrl = 'https://poe.ninja/poe1/api/economy';
 
 export const poeninjaService = {
@@ -36,7 +36,7 @@ function ignoreRemovedCategory<T>() {
   return catchError<AxiosResponse<T>, Observable<AxiosResponse<T>>>((e: AxiosError) =>
     e.response && e.response.status === 404
       ? of(({ data: undefined } as unknown) as AxiosResponse<T>)
-      : throwError(e)
+      : throwError(() => e)
   );
 }
 
@@ -100,27 +100,23 @@ function getItemCategories() {
   return categories;
 }
 
-function getItemCategoryOverview(league: string, type: string) {
+function getOverview<T>(path: string, league: string, type: string) {
   const parameters = `?league=${league}&type=${type}`;
-  return rateLimiter.limit(
-    from(axios.get<IPoeNinjaItemOverview>(`${apiUrl}/stash/current/item/overview${parameters}`))
+  return defer(() => rateLimiter.removeTokens(1)).pipe(
+    switchMap(() => axios.get<T>(`${apiUrl}/${path}${parameters}`))
   );
+}
+
+function getItemCategoryOverview(league: string, type: string) {
+  return getOverview<IPoeNinjaItemOverview>('stash/current/item/overview', league, type);
 }
 
 function getCurrencyCategoryOverview(league: string, type: string) {
-  const parameters = `?league=${league}&type=${type}`;
-  return rateLimiter.limit(
-    from(
-      axios.get<IPoeNinjaCurrencyOverview>(`${apiUrl}/stash/current/currency/overview${parameters}`)
-    )
-  );
+  return getOverview<IPoeNinjaCurrencyOverview>('stash/current/currency/overview', league, type);
 }
 
 function getExchangeCategoryOverview(league: string, type: string) {
-  const parameters = `?league=${league}&type=${type}`;
-  return rateLimiter.limit(
-    from(axios.get<IPoeNinjaExchangeOverview>(`${apiUrl}/exchange/current/overview${parameters}`))
-  );
+  return getOverview<IPoeNinjaExchangeOverview>('exchange/current/overview', league, type);
 }
 
 function getItemPrices(league: string) {
@@ -130,8 +126,8 @@ function getItemPrices(league: string) {
         ignoreRemovedCategory<IPoeNinjaItemOverview>(),
         map((response: AxiosResponse<IPoeNinjaItemOverview>) => {
           if (response.data) {
-            return response.data.lines.map((lines) => {
-              return getExternalPriceFromNinjaItem(lines, type, league) as IExternalPrice;
+            return response.data.lines.map((line) => {
+              return getExternalPriceFromNinjaItem(line, type, league);
             });
           } else {
             return []; // no prices found on ninja

@@ -1,3 +1,4 @@
+import { fromStream as fromMobxStream } from 'mobx-utils';
 import {
   asyncScheduler,
   BehaviorSubject,
@@ -7,6 +8,12 @@ import {
   timer,
 } from 'rxjs';
 import { filter, map, mergeMap, take } from 'rxjs/operators';
+
+export function fromStream<T>(stream: Observable<T>) {
+  return fromMobxStream<T>({
+    subscribe: (observer) => stream.subscribe(observer ?? undefined),
+  });
+}
 
 export const genericRetryStrategy = ({
   maxRetryAttempts = 3,

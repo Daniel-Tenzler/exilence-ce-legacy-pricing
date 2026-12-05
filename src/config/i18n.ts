@@ -1,31 +1,6 @@
 import i18n from 'i18next';
 import Backend from 'i18next-xhr-backend';
 import { initReactI18next } from 'react-i18next';
-import { electronService } from '../services/electron.service';
-import AppConfig from './app.config';
-
-const path = require('path');
-const url = require('url');
-
-declare global {
-  interface Window {
-    OsDetection: any;
-  }
-}
-
-function getTranslationPath(lng: string, ns: string) {
-  const isWin = window.OsDetection.isWin();
-  const langPath = `/i18n/${lng}/${ns}.json`;
-  const fullPath = url.format({
-    pathname: path.join(
-      electronService.appPath,
-      isWin ? `../public/${langPath}` : `../${langPath}`
-    ),
-    protocol: 'file:',
-    slashes: true,
-  });
-  return AppConfig.production ? fullPath : path.resolve(electronService.appPath, langPath);
-}
 
 function configureI18n() {
   i18n
@@ -34,8 +9,7 @@ function configureI18n() {
     .init({
       lng: 'en',
       backend: {
-        /* translation file path */
-        loadPath: getTranslationPath,
+        loadPath: './i18n/{{lng}}/{{ns}}.json',
         crossDomain: true,
       },
       fallbackLng: 'en',
@@ -47,7 +21,7 @@ function configureI18n() {
         formatSeparator: ',',
       },
       react: {
-        wait: true,
+        useSuspense: true,
       },
     });
 }

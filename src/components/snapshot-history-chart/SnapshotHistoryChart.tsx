@@ -1,16 +1,13 @@
 import React from 'react';
-import { Box } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import HC from 'highcharts';
+import HC from 'highcharts/esm/highcharts.js';
 
 import { primaryDarker } from '../../assets/themes/exilence-theme';
 import { IConnectionChartSeries } from '../../interfaces/connection-chart-series.interface';
 import { IGroupChartSeries } from '../../interfaces/group-chart-series.interface';
 import Highcharts from './../highcharts-base/HighchartsBase';
-import useStyles from './SnapshotHistoryChart.styles';
 
 type SnapshotHistoryChartProps = {
-  width: number;
   height: number;
   playerData?: IConnectionChartSeries[];
   groupData?: IGroupChartSeries[];
@@ -24,12 +21,12 @@ type ChartSeries = {
 };
 
 const SnapshotHistoryChart = ({
+  height,
   playerData,
   groupData,
   showIndividualTabs,
 }: SnapshotHistoryChartProps) => {
   const theme = useTheme();
-  const classes = useStyles();
 
   let seriesData: ChartSeries[] = playerData
     ? playerData.map((pd) => {
@@ -66,6 +63,8 @@ const SnapshotHistoryChart = ({
 
   const options = {
     chart: {
+      height,
+      allowMutatingData: false,
       zoomType: 'x',
       resetZoomButton: {
         position: {
@@ -128,19 +127,16 @@ const SnapshotHistoryChart = ({
   };
 
   return (
-    <Box className={classes.root}>
-      <Highcharts
-        colors={undefined} //showIndividualTabs ? stashTabColors : undefined
-        options={options}
-        containerProps={{
-          style: {
-            height: '100%',
-            width: '100%',
-            borderRadius: theme.spacing(0.5),
-          },
-        }}
-      />
-    </Box>
+    <Highcharts
+      colors={undefined} //showIndividualTabs ? stashTabColors : undefined
+      options={options}
+      containerProps={{
+        style: {
+          width: '100%',
+          borderRadius: theme.spacing(0.5),
+        },
+      }}
+    />
   );
 };
 

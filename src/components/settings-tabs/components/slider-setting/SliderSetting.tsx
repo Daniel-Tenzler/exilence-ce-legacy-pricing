@@ -42,9 +42,10 @@ const SliderSetting = ({
   };
 
   const handleBlur = () => {
-    if (localValue < 0) {
+    const numericValue = Number(localValue);
+    if (numericValue < 0) {
       setLocalValue(50);
-    } else if (localValue > 150) {
+    } else if (numericValue > 150) {
       setLocalValue(150);
     }
   };

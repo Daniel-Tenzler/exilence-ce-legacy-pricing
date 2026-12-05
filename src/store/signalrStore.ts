@@ -1,6 +1,5 @@
 import { AxiosError } from 'axios';
 import { action, computed, makeObservable, observable, runInAction } from 'mobx';
-import { fromStream } from 'mobx-utils';
 import moment from 'moment';
 import { forkJoin, from, of } from 'rxjs';
 import { catchError, concatMap, map, retryWhen } from 'rxjs/operators';
@@ -12,7 +11,7 @@ import { IApiPricedItemsUpdate } from '../interfaces/api/api-priced-items-update
 import { IApiProfile } from '../interfaces/api/api-profile.interface';
 import { IApiSnapshot } from '../interfaces/api/api-snapshot.interface';
 import { IApiStashTabPricedItem } from '../interfaces/api/api-stashtab-priceditem.interface';
-import { genericRetryStrategy } from '../utils/rxjs.utils';
+import { fromStream, genericRetryStrategy } from '../utils/rxjs.utils';
 import { mapSnapshotToApiSnapshot } from '../utils/snapshot.utils';
 import { Group } from './domains/group';
 import { Snapshot } from './domains/snapshot';

@@ -8,7 +8,7 @@ import { restart } from '../../utils/window.utils';
 import useStyles from './ErrorBoundaryFallback.styles';
 
 type ErrorBoundaryFallbackProps = {
-  error: Error;
+  error: unknown;
   componentStack: string | null;
 };
 
@@ -42,7 +42,7 @@ const ErrorBoundaryFallback = ({ error, componentStack }: ErrorBoundaryFallbackP
             {t('title.error_boundary')}
           </Typography>
           <Box mt={2}>
-            <div>{error.toString()}</div>
+            <div>{String(error)}</div>
             <div>{componentStack}</div>
           </Box>
           <Box mt={2}>

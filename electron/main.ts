@@ -1,7 +1,7 @@
 import { app, BrowserWindow, screen, ipcMain } from 'electron';
 import * as path from 'path';
 import * as isDev from 'electron-is-dev';
-import * as sentry from '@sentry/electron';
+import * as sentry from '@sentry/electron/main';
 import * as windowStateKeeper from 'electron-window-state';
 
 import {
@@ -150,7 +150,6 @@ function createWindow() {
       e.preventDefault();
       app.relaunch();
       app.exit(0);
-      e.returnValue = false;
     }
   });
 

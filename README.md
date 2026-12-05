@@ -26,12 +26,12 @@ Download the latest release at https://github.com/exilence-ce/exilence-ce/releas
 
 Currently runs with:
 
-- Electron 15.1.0
+- Electron 45
 - React 17.0.1
 - mobx 6.0.1
-- .NET Core 3.1
-- **node 16.x**
-- **npm 7.x**
+- Vite 8 and TypeScript 5.9
+- **Node.js 24 LTS** (Node.js 22.13+ also works)
+- **npm 10+**
 
 ## Contributing with development
 
@@ -61,14 +61,13 @@ MimeType=x-scheme-handler/exilence;
 
 Run the following to get started with the client:
 ```
-npm install
+npm ci
+npm test
 npm run smoke-build-linux (build for linux)
 npm run smoke-build-mac (build for macOS)
 npm run smoke-build-win (build for windows)
 ```
 These create the AppImage the .desktop file points to.
-
-NOTE: Running a build using node versions newer than v14 seem to fail on MacOS and Linux. For development on these platforms, it's recommended to use v14.16.1 (Latest LTS).
 
 Other build options:
 ```

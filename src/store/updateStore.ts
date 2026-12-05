@@ -1,10 +1,10 @@
 import { action, makeObservable, observable } from 'mobx';
-import { fromStream } from 'mobx-utils';
 import { interval, of } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 
 import * as pkg from '../../package.json';
 import { electronService } from '../services/electron.service';
+import { fromStream } from '../utils/rxjs.utils';
 import { RootStore } from './rootStore.js';
 
 export class UpdateStore {

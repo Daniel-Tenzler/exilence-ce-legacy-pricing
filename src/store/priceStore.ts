@@ -1,11 +1,11 @@
 import { AxiosError } from 'axios';
 import { action, computed, makeObservable, observable } from 'mobx';
-import { fromStream } from 'mobx-utils';
 import moment from 'moment';
 import { forkJoin, from, interval, of } from 'rxjs';
 import { catchError, concatMap, map, switchMap } from 'rxjs/operators';
 import { IExternalPrice } from '../interfaces/external-price.interface';
 import { dedupePrices, filterPrices, findPrice } from '../utils/price.utils';
+import { fromStream } from '../utils/rxjs.utils';
 import { ILeaguePriceSource } from './../interfaces/league-price-source.interface';
 import { poeninjaService } from './../services/poe-ninja.service';
 import { LeaguePriceDetails } from './domains/league-price-details';
