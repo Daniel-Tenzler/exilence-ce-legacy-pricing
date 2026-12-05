@@ -1,6 +1,6 @@
 import { IExternalPrice } from '../interfaces/external-price.interface';
 import { IPricedItem } from '../interfaces/priced-item.interface';
-import { isSpecialGem } from '../utils/item.utils';
+import { matchGemPrices } from '../utils/gem-price.utils';
 import { mapPriceToItem } from '../utils/price.utils';
 
 export const pricingService = {
@@ -81,20 +81,9 @@ function priceItem(
 
         break;
       }
-      case 4: {
-        // gem
-        matchedPrices = prices.filter(
-          (p) =>
-            p.name === item.name &&
-            p.corrupted === item.corrupted &&
-            ((item.quality < 20 && typeof p.quality === 'number' && p.quality < 20) ||
-              p.quality === item.quality) &&
-            ((isSpecialGem(item.name) && p.level === item.level) ||
-              (item.level < 20 && p.level && p.level < 20) ||
-              p.level === item.level)
-        );
+      case 4: // gem
+        matchedPrices = matchGemPrices(item, prices);
         break;
-      }
       case 5: // currency, including seeds
         if (item.name.indexOf(' Seed') > -1) {
           if (item.ilvl > 0 && item.ilvl < 76) {
@@ -166,12 +155,16 @@ function priceItem(
     item.total = item.stackSize * (modifiedPrice.calculated || 0);
     item.priceObservationCount = customPrice || item.name === 'Chaos Orb' ? undefined : price.count;
     item.priceListingCount = price.listingCount;
+    if (item.frameType === 4 && (item.level !== price.level || item.quality !== price.quality)) {
+      item.priceMatchLabel = `Market comparison: level ${price.level}, ${price.quality ?? 0}% quality`;
+    }
     item = mapPriceToItem(item, modifiedPrice);
   }
 
   const data: IPricedItem = {
     ...item,
     ...modifiedPrice,
+    ...(item.frameType === 4 && { name: item.name, level: item.level, quality: item.quality }),
     corrupted: item.corrupted,
     icon: item.icon,
     frameType: item.frameType,

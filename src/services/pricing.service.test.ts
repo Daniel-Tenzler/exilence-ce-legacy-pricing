@@ -169,6 +169,78 @@ test('prices cluster jewels by enchant, passive count and item-level bracket', (
   expect(pricingService.priceItem(corrupted, [], prices).total).toBe(0);
 });
 
+test('matches gem aliases without choosing a broader quote over the exact variant', () => {
+  const [gem] = mapItemsToPricedItems([
+    {
+      ...regalia,
+      name: '',
+      typeLine: 'Automation Support',
+      frameType: 4,
+      properties: [
+        { name: 'Level', values: [['14', 0]] },
+        { name: 'Quality', values: [['+10%', 0]] },
+      ] as IItem['properties'],
+    },
+  ]);
+  const baseline: IExternalPrice = {
+    name: 'Automation',
+    frameType: 4,
+    level: 1,
+    quality: 0,
+    count: 25,
+    calculated: 3,
+    icon: '',
+  };
+  const exact = { ...baseline, level: 14, quality: 10, count: 4, calculated: 35 };
+  const corrupted = { ...exact, corrupted: true, count: 25, calculated: 350 };
+  const tabs = [{ stashTabId: 'gems', value: 0, pricedItems: [gem] }];
+  const settings = { lowConfidencePricing: false, totalPriceThreshold: 0, priceThreshold: 0 };
+  const run = (prices: IExternalPrice[]) =>
+    auditSnapshot(tabs, prices, settings, 'Standard', pricingService.priceItem, mergeItemStacks);
+
+  const excluded = run([baseline, exact, corrupted]);
+  expect(excluded.pricedTabs[0].value).toBe(0);
+  expect(excluded.audit.excludedLowConfidence).toBe(35);
+  const approximate = run([baseline, corrupted]);
+  expect(approximate.pricedTabs[0].pricedItems[0]).toMatchObject({
+    name: 'Automation Support',
+    level: 14,
+    quality: 10,
+    calculated: 3,
+    priceMatchLabel: 'Market comparison: level 1, 0% quality',
+  });
+  expect(run([baseline, { ...exact, count: 18 }, corrupted]).pricedTabs[0].value).toBe(35);
+});
+
+test('does not use a different level to price Empower or a corrupted gem', () => {
+  const [gem] = mapItemsToPricedItems([
+    {
+      ...regalia,
+      name: '',
+      typeLine: 'Empower Support',
+      frameType: 4,
+      properties: [{ name: 'Level', values: [['3', 0]] }] as IItem['properties'],
+    },
+  ]);
+  const quote: IExternalPrice = {
+    name: 'Empower Support',
+    frameType: 4,
+    level: 1,
+    quality: 0,
+    count: 25,
+    calculated: 3,
+    icon: '',
+  };
+  expect(pricingService.priceItem(gem, [quote], new Map()).total).toBe(0);
+  expect(
+    pricingService.priceItem(
+      { ...gem, name: 'Absolution', corrupted: true },
+      [{ ...quote, name: 'Absolution', corrupted: true }],
+      new Map()
+    ).total
+  ).toBe(0);
+});
+
 test('prices clean uninfluenced bases only at their exact item level', () => {
   const name = 'Amethyst Ring';
   const item = { ...regalia, name: '', baseType: name, typeLine: name, frameType: 0, influences: {} };

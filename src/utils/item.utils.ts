@@ -14,6 +14,7 @@ import {
   normalizeBaseInfluences,
 } from './base-price.utils';
 import { getStashClusterPriceKey } from './cluster-price.utils';
+import { getStashGemStats } from './gem-price.utils';
 import { getModifierText } from './item-text.utils';
 import { getPriceCheckModifiers } from './manual-price.utils';
 
@@ -69,6 +70,7 @@ export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
     const necropolisCoffin = item.typeLine.indexOf('Filled Coffin') > -1;
     const beast = item.descrText === 'Right-click to add this to your bestiary.';
     const baseInfluences = getCraftingBaseInfluences(item, mapTier);
+    const gemStats = item.frameType === 4 ? getStashGemStats(item) : undefined;
     const plainBase =
       !baseInfluences
         ? getStashPlainBaseMatch(item, mapTier)
@@ -114,9 +116,9 @@ export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
           : 0,
       sockets: item.sockets !== undefined && item.sockets !== null ? item.sockets.length : 0,
       quality:
-        item.properties ? getQuality(item.properties) : 0,
+        gemStats?.quality ?? (item.properties ? getQuality(item.properties) : 0),
       level:
-        item.properties ? getLevel(item.properties) : 0,
+        gemStats?.level ?? (item.properties ? getLevel(item.properties) : 0),
       stackSize: item.stackSize || 1,
       totalStacksize: item.maxStackSize || 1,
       variant:
@@ -163,12 +165,6 @@ export function findItem<T extends IPricedItem>(array: T[], itemToFind: T) {
 
 export function isDivinationCard(icon: string) {
   return icon.indexOf('/Divination/') > -1;
-}
-
-export function isSpecialGem(name: string) {
-  const suffix = 'Support';
-  const specialGems = [`Empower ${suffix}`, `Enhance ${suffix}`, `Enlighten ${suffix}`];
-  return specialGems.some((sg) => name.includes(sg));
 }
 
 export function getLinks(array: any[]) {

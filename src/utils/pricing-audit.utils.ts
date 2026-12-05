@@ -1,6 +1,7 @@
 import { IExternalPrice } from '../interfaces/external-price.interface';
 import { IPricedItem } from '../interfaces/priced-item.interface';
 import { IStashTabSnapshot } from '../interfaces/stash-tab-snapshot.interface';
+import { getGemPriceName, matchGemPrices } from './gem-price.utils';
 
 export type PricingIssue =
   | 'included'
@@ -140,7 +141,7 @@ export function auditSnapshot(
       allQuotes.set(price.basePriceKey, price);
       if (eligible) eligibleQuotes.set(price.basePriceKey, price);
     } else {
-      const name = price.name;
+      const name = price.frameType === 4 ? getGemPriceName(price.name) : price.name;
       const all = allByName.get(name) ?? [];
       all.push(price);
       allByName.set(name, all);
@@ -219,10 +220,19 @@ export function auditSnapshot(
       members.set(stack.uuid, merged);
     });
     for (const item of stacks) {
+      const isGem = item.frameType === 4;
       const rawName = item.beast ? item.typeLine : item.name;
-      const name = rawName;
+      const name = isGem ? getGemPriceName(rawName) : rawName;
       const candidates = allByName.get(name) ?? [];
-      const eligible = eligibleByName.get(name) ?? [];
+      // Pick the closest market variant before applying confidence or price thresholds.
+      const specificMatches = isGem
+        ? matchGemPrices(item, candidates)
+        : undefined;
+      const eligible = specificMatches
+        ? specificMatches.length === 1
+          ? specificMatches.filter(isEligible)
+          : specificMatches
+        : eligibleByName.get(name) ?? [];
       const priced = priceItem({ ...item }, eligible, eligibleQuotes);
       if (priced.total > 0 && priced.priceIsEstimate && !settings.lowConfidencePricing) {
         audit.excludedLowConfidence += priced.total;
@@ -243,7 +253,7 @@ export function auditSnapshot(
         record('threshold', priced, tab);
         continue;
       }
-      const candidate = priceItem({ ...item }, candidates, allQuotes);
+      const candidate = priceItem({ ...item }, specificMatches ?? candidates, allQuotes);
       if (candidate.total > 0) {
         if (
           !settings.lowConfidencePricing &&
