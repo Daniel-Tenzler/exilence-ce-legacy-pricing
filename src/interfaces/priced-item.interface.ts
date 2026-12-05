@@ -10,6 +10,12 @@ export interface IPricedItem {
   basePriceKey?: string;
   basePriceRejection?: string;
   basePriceInfo?: IBasePriceInfo;
+  priceObservationCount?: number;
+  priceListingCount?: number;
+  priceAmbiguous?: boolean;
+  priceMatchLabel?: string;
+  priceIsEstimate?: boolean;
+  priceCheckModifiers?: string[];
   frameType: number;
   total: number;
   calculated: number;

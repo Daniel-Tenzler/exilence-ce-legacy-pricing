@@ -7,6 +7,7 @@ import { IPoeNinjaItemOverviewLine } from '../interfaces/poe-ninja/poe-ninja-ite
 import { getBasePriceInfo, getBasePriceKey, getPlainBasePriceKey } from '../utils/base-price.utils';
 import { mapItemsToPricedItems, mergeItemStacks } from '../utils/item.utils';
 import { dedupePrices, findPrice } from '../utils/price.utils';
+import { auditSnapshot, formatUnpricedReport } from '../utils/pricing-audit.utils';
 import { pricingService } from './pricing.service';
 
 vi.mock('../index', () => ({}));
@@ -114,6 +115,40 @@ test('compares quotes that change only item level or only influence', () => {
   expect(pricingService.priceItem(item, [], prices).basePriceInfo).toBe(info.get(exact));
 });
 
+test('reports confidence and rejected items without counting exclusions in net worth', () => {
+  const [shaper, unsupported, chaos, expensive, ambiguous] = mapItemsToPricedItems([
+    regalia,
+    { ...regalia, ilvl: 85 },
+    { ...regalia, name: '', typeLine: 'Chaos Orb', frameType: 5, stackSize: 10 },
+    { ...regalia, name: '', typeLine: 'Chromatic Orb', frameType: 5 },
+    { ...regalia, name: '', typeLine: 'Regal Orb', frameType: 5 },
+  ]);
+  const prices = [
+    { ...basePrice, count: 4, listingCount: 15 },
+    { name: 'Chromatic Orb', count: 15, calculated: 0.1, icon: '' },
+    { name: 'Regal Orb', count: 15, calculated: 3, icon: '' },
+    { name: 'Regal Orb', count: 15, calculated: 4, icon: '' },
+  ];
+  const tabs = [{ stashTabId: 'tab', value: 0, pricedItems: [shaper, unsupported, chaos, expensive, ambiguous] }];
+  const settings = { lowConfidencePricing: false, totalPriceThreshold: 0, priceThreshold: 1 };
+  const result = auditSnapshot(tabs, prices, settings, 'Standard', pricingService.priceItem, mergeItemStacks);
+  expect(result.pricedTabs[0].value).toBe(10);
+  expect(result.audit).toMatchObject({
+    higherConfidence: 10,
+    includedLowConfidence: 0,
+    excludedLowConfidence: 125,
+    groups: {
+      'low-confidence': { stacks: 1, rows: [{ count: 4, listingCount: 15 }] },
+      threshold: { stacks: 1 },
+      ambiguous: { stacks: 1 },
+      'no-match': { stacks: 1 },
+    },
+  });
+  const included = auditSnapshot(tabs, prices, { ...settings, lowConfidencePricing: true }, 'Standard', pricingService.priceItem, mergeItemStacks);
+  expect(included.pricedTabs[0].value).toBe(135);
+  expect(included.audit.includedLowConfidence).toBe(125);
+});
+
 test('prices clean uninfluenced bases only at their exact item level', () => {
   const name = 'Amethyst Ring';
   const item = { ...regalia, name: '', baseType: name, typeLine: name, frameType: 0, influences: {} };
@@ -126,4 +161,65 @@ test('prices clean uninfluenced bases only at their exact item level', () => {
     pricingService.priceItem(base, [], prices).total
   );
   expect(totals).toEqual([18, 0, 0, 0]);
+});
+
+test('counts all unpriced categories and keeps the largest stacks with a fallback name', () => {
+  const [gem, flask, unnamed, viscera] = mapItemsToPricedItems([
+    { ...regalia, name: '', typeLine: 'Absolution', frameType: 4, stackSize: 7 },
+    { ...regalia, name: '', typeLine: 'Aquamarine Flask', frameType: 0 },
+    { ...regalia, name: '', typeLine: '', baseType: '', frameType: 0, influences: {} },
+    { ...regalia, name: '', typeLine: "Baran's Head", frameType: 15, stackSize: 12 },
+  ]);
+  gem.name = ' ';
+  const smallStacks = Array.from({ length: 100 }, (_, id) => ({ ...flask, uuid: `${id}` }));
+  const { audit } = auditSnapshot(
+    [{ stashTabId: 'tab', value: 0, pricedItems: [...smallStacks, unnamed, gem, viscera] }],
+    [],
+    { lowConfidencePricing: true, totalPriceThreshold: 0, priceThreshold: 0 },
+    'Standard',
+    pricingService.priceItem,
+    mergeItemStacks
+  );
+  const group = audit.groups['no-match'];
+  expect(group.stacks).toBe(103);
+  expect(group.rows).toHaveLength(103);
+  expect(group.rows.slice(0, 2).map((row) => row.name)).toEqual(["Baran's Head", 'Absolution']);
+  expect(group.categories).toMatchObject({
+    Flasks: { stacks: 100, quantity: 100 },
+    Gems: { stacks: 1, quantity: 7 },
+    'Other items': { stacks: 1, quantity: 12 },
+    'Equipment and bases': { stacks: 1, quantity: 1 },
+  });
+  const copied = formatUnpricedReport(audit, 'no-match');
+  expect(copied).toContain('Unpriced items — No usable match');
+  expect(copied).toContain('Stacks: 103');
+  expect(copied).toContain("Baran's Head ×12 | Other items");
+  expect(copied).toContain('Absolution ×7 | Gems');
+  expect(copied.match(/Aquamarine Flask ×1/g)).toHaveLength(100);
+  expect(copied).toContain('Unnamed item ×1');
+  expect(copied).not.toContain('Recorded stacks:');
+  const truncated = {
+    ...audit,
+    groups: { ...audit.groups, 'no-match': { ...group, rows: group.rows.slice(0, 100) } },
+  };
+  expect(formatUnpricedReport(truncated, 'no-match')).toContain('Recorded stacks: 100 of 103');
+});
+
+test('exports base rejection reasons without changing exact-level matching', () => {
+  const item = { ...regalia, name: '', baseType: 'Amethyst Ring', typeLine: 'Amethyst Ring', frameType: 0, influences: {} };
+  const items = mapItemsToPricedItems([
+    item,
+    { ...item, frameType: 1 },
+    { ...item, duplicated: true },
+  ]);
+  const { audit } = auditSnapshot(
+    [{ stashTabId: 'bases', value: 0, pricedItems: items }],
+    [{ ...basePrice, name: 'Amethyst Ring', basePriceKey: getPlainBasePriceKey('Amethyst Ring', 85) }],
+    { lowConfidencePricing: true, totalPriceThreshold: 0, priceThreshold: 0 },
+    'Covens', pricingService.priceItem, mergeItemStacks
+  );
+  const copied = formatUnpricedReport(audit, 'no-match');
+  expect(copied).toContain('No market quote for this base at its exact item level');
+  expect(copied).toContain('Item is magic, not a normal base');
+  expect(copied).toContain('Item is mirrored');
 });

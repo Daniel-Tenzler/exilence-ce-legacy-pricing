@@ -23,9 +23,11 @@ import OverviewWidgetContent from '../../components/overview-widget-content/Over
 import SnapshotHistoryChartContainer from '../../components/snapshot-history-chart/SnapshotHistoryChartContainer';
 import SparklineChart from '../../components/sparkline-chart/SparklineChart';
 import Widget from '../../components/widget/Widget';
+import { electronService } from '../../services/electron.service';
 import { getSnapshotCardValue } from '../../utils/snapshot.utils';
-import { openLink } from '../../utils/window.utils';
+import { openCustomLink, openLink } from '../../utils/window.utils';
 import { useStyles } from './NetWorth.styles';
+import PricingAuditPanel from './PricingAuditPanel';
 
 export const netWorthGridSpacing = 2;
 export const cardHeight = 100;
@@ -107,6 +109,12 @@ const NetWorth = () => {
   const displayedIncome = activeGroup
     ? getExaltedValue(activeGroup.income)
     : getExaltedValue(income());
+  const priceAudit = activeGroup ? undefined : activeProfile?.snapshots[0]?.pricingAudit;
+  const lowConfidenceValue = priceAudit
+    ? `+${getExaltedValue(priceAudit.includedLowConfidence).toLocaleString(undefined, {
+        maximumFractionDigits: 2,
+      })} ${settingStore.activeCurrency.short} uncertain`
+    : undefined;
 
   return (
     <FeatureWrapper>
@@ -117,18 +125,25 @@ const NetWorth = () => {
             backgroundColor={theme.palette.secondary.main}
           >
             <OverviewWidgetContent
-              value={displayedValue}
-              secondaryValue={activeGroup ? activeGroup.lastSnapshotChange : lastSnapshotChange()}
-              secondaryValueIsDiff
+              value={priceAudit ? getExaltedValue(priceAudit.higherConfidence) : displayedValue}
+              secondaryValue={
+                lowConfidenceValue ??
+                (activeGroup ? activeGroup.lastSnapshotChange : lastSnapshotChange())
+              }
+              secondaryValueIsDiff={!priceAudit}
               secondaryValueStyles={{ fontSize: '0.8rem' }}
-              title="label.total_value"
+              title={priceAudit ? 'Core value' : 'label.total_value'}
               valueColor={rarityColors.currency}
               currencyShort={settingStore.activeCurrency.short}
               icon={<MonetizationOnIcon fontSize="medium" />}
               currency
-              tooltip="Change in value between the two latest snapshots"
+              tooltip={
+                priceAudit
+                  ? 'Low-confidence estimates included in the combined snapshot total'
+                  : 'Change in value between the two latest snapshots'
+              }
               sparklineChart={
-                chartData && (
+                !priceAudit && chartData ? (
                   <SparklineChart
                     internalName="networth"
                     color={primaryLighter}
@@ -136,7 +151,7 @@ const NetWorth = () => {
                     width={90}
                     data={chartData}
                   />
-                )
+                ) : undefined
               }
               currencySwitch
             />
@@ -334,6 +349,15 @@ const NetWorth = () => {
             </Accordion>
           )}
         </Grid>
+        {!activeGroup && activeProfile && !loading() && (
+          <Grid item xs={12}>
+            <PricingAuditPanel
+              audit={priceAudit}
+              openLink={openCustomLink}
+              copyText={(text) => electronService.clipboard.writeText(text)}
+            />
+          </Grid>
+        )}
       </Grid>
     </FeatureWrapper>
   );

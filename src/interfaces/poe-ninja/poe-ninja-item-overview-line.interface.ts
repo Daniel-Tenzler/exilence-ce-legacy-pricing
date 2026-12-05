@@ -28,5 +28,6 @@ export interface IPoeNinjaItemOverviewLine {
   chaosValue: number;
   exaltedValue: number;
   count: number;
+  listingCount?: number;
   detailsId: string;
 }

@@ -20,6 +20,8 @@ function priceItem(
       mapPriceToItem(item, basePrice, basePrice.customPrice);
       item.total = item.stackSize * item.calculated;
       item.basePriceInfo = basePrice.basePriceInfo;
+      item.priceObservationCount = basePrice.customPrice ? undefined : basePrice.count;
+      item.priceListingCount = basePrice.listingCount;
     }
     if (basePrice || !item.basePriceKey.startsWith('plain:')) return item;
     item.basePriceKey = undefined;
@@ -150,6 +152,7 @@ function priceItem(
     if (matchedPrices && matchedPrices.length === 1) {
       price = matchedPrices[0];
     }
+    item.priceAmbiguous = !price && (matchedPrices?.length ?? 0) > 1;
   }
 
   let modifiedPrice;
@@ -157,7 +160,9 @@ function priceItem(
     const { customPrice, ...rest } = price;
     modifiedPrice = rest;
     modifiedPrice.calculated = customPrice || modifiedPrice.calculated;
-    item.total = item.stackSize * (modifiedPrice.calculated ? modifiedPrice.calculated : 1);
+    item.total = item.stackSize * (modifiedPrice.calculated || 0);
+    item.priceObservationCount = customPrice || item.name === 'Chaos Orb' ? undefined : price.count;
+    item.priceListingCount = price.listingCount;
     item = mapPriceToItem(item, modifiedPrice);
   }
 

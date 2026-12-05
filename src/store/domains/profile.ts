@@ -29,6 +29,7 @@ import { pricingService } from '../../services/pricing.service';
 import { mapItemsToPricedItems, mergeItemStacks } from '../../utils/item.utils';
 import { excludeInvalidItems, excludeLegacyMaps, findPrice } from '../../utils/price.utils';
 import { mapProfileToApiProfile } from '../../utils/profile.utils';
+import { auditSnapshot, PricingAudit } from '../../utils/pricing-audit.utils';
 import {
   calculateNetWorth,
   diffSnapshots,
@@ -595,10 +596,7 @@ export class Profile {
             };
             stashTabsWithItems.push(characterTab);
           }
-          return stashTabsWithItems.map((stashTabWithItems) => {
-            stashTabWithItems.pricedItems = mergeItemStacks(stashTabWithItems.pricedItems);
-            return stashTabWithItems;
-          });
+          return stashTabsWithItems;
         }),
         mergeMap((stashTabsWithItems) => of(this.getItemsSuccess(stashTabsWithItems, league.id))),
         takeUntil(rootStore.uiStateStore.cancelSnapshot),
@@ -642,65 +640,38 @@ export class Profile {
       return this.priceItemsForStashTabsFail(new Error('no_prices_received_for_league'));
     }
 
-    let prices = activePriceDetails.leaguePriceSources[0].prices;
-
-    if (!rootStore.settingStore.lowConfidencePricing) {
-      prices = prices.filter((p) => p.count > 10);
-    }
-
-    if (rootStore.settingStore.totalPriceThreshold === 0) {
-      prices = prices.filter(
-        (p) => p.calculated && p.calculated >= rootStore.settingStore.priceThreshold
-      );
-    }
-
-    prices = excludeLegacyMaps(prices);
-    prices = excludeInvalidItems(prices);
+    const prices: IExternalPrice[] = excludeInvalidItems(
+      excludeLegacyMaps(activePriceDetails.leaguePriceSources[0].prices)
+    ).map((price) => ({ ...price, customPrice: undefined }));
 
     const customPrices = rootStore.customPriceStore.customLeaguePrices.find(
       (cpl) => cpl.leagueId === activePriceLeague?.id
     )?.prices;
 
     if (customPrices) {
-      customPrices.filter((x) => {
+      for (const x of customPrices) {
         const foundPrice = findPrice(prices, x);
         if (foundPrice) {
           foundPrice.customPrice = x.customPrice;
-          const index = prices.indexOf(foundPrice);
-          prices[index] = foundPrice;
         }
-      });
+      }
     }
 
-    const basePrices = new Map<string, IExternalPrice>();
-    for (const price of prices) {
-      if (price.basePriceKey) basePrices.set(price.basePriceKey, price);
-    }
-    const ordinaryPrices = prices.filter((price) => !price.basePriceKey);
-
-    const pricedStashTabs = stashTabsWithItems.map((stashTabWithItems: IStashTabSnapshot) => {
-      stashTabWithItems.pricedItems = stashTabWithItems.pricedItems.map((item: IPricedItem) => {
-        return pricingService.priceItem(item, ordinaryPrices, basePrices);
-      });
-      return stashTabWithItems;
-    });
-
-    const filteredTabs = pricedStashTabs.map((pst) => {
-      const mergedTabItems = mergeItemStacks(pst.pricedItems).filter(
-        (pi) => pi.total >= rootStore.settingStore.totalPriceThreshold && pi.total > 0
-      );
-      pst.pricedItems = mergedTabItems;
-      pst.value = mergedTabItems.map((ts) => ts.total).reduce((a, b) => a + b, 0);
-      return pst;
-    });
-
-    return this.priceItemsForStashTabsSuccess(filteredTabs);
+    const { pricedTabs, audit } = auditSnapshot(
+      stashTabsWithItems,
+      prices,
+      rootStore.settingStore,
+      activePriceLeague!.id,
+      pricingService.priceItem,
+      mergeItemStacks
+    );
+    return this.priceItemsForStashTabsSuccess(pricedTabs, audit);
   }
 
   @action
-  priceItemsForStashTabsSuccess(pricedStashTabs: IStashTabSnapshot[]) {
+  priceItemsForStashTabsSuccess(pricedStashTabs: IStashTabSnapshot[], audit: PricingAudit) {
     rootStore.notificationStore.createNotification('price_stash_items', 'success');
-    this.saveSnapshot(pricedStashTabs);
+    this.saveSnapshot(pricedStashTabs, audit);
   }
 
   @action
@@ -710,13 +681,14 @@ export class Profile {
   }
 
   @action
-  saveSnapshot(pricedStashTabs: IStashTabSnapshot[]) {
+  saveSnapshot(pricedStashTabs: IStashTabSnapshot[], pricingAudit: PricingAudit) {
     rootStore.uiStateStore.setStatusMessage('saving_snapshot');
     const snapshot: ISnapshot = {
       stashTabSnapshots: pricedStashTabs.map((p) => new StashTabSnapshot(p)),
     };
 
     const snapshotToAdd = new Snapshot(snapshot);
+    snapshotToAdd.pricingAudit = pricingAudit;
 
     const activeAccountLeague = rootStore.accountStore.getSelectedAccount.accountLeagues.find(
       (al) => al.leagueId === this.activeLeagueId
@@ -736,6 +708,9 @@ export class Profile {
           rootStore.signalrStore.addOwnSnapshotToActiveGroup(snapshotToAdd);
         }
         runInAction(() => {
+          if (this.snapshots[0]) {
+            this.snapshots[0].pricingAudit = undefined;
+          }
           this.snapshots.unshift(snapshotToAdd);
           this.snapshots = this.snapshots.slice(0, 1000);
         });

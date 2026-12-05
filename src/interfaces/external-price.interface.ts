@@ -24,6 +24,7 @@ export interface IExternalPrice {
   icon: string;
   tier?: number;
   count: number;
+  listingCount?: number;
   detailsUrl?: string;
   customPrice?: number;
   sparkLine?: ISparkLineDetails;

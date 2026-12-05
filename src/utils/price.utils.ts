@@ -68,6 +68,7 @@ export function getExternalPriceFromNinjaItem(
     totalStacksize: item.stackSize ?? 0,
     tier: item.mapTier ?? (mapTierMatch ? +mapTierMatch[1] : 0),
     count: item.count ?? 0,
+    listingCount: item.listingCount,
     quality: item.gemQuality ?? 0,
     detailsUrl: detailsUrl,
     sparkLine: item.count > 10 ? sparkLine : item.lowConfidenceSparkline ?? sparkLine,

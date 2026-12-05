@@ -14,8 +14,12 @@ import {
   normalizeBaseInfluences,
 } from './base-price.utils';
 import { getModifierText } from './item-text.utils';
+import { getPriceCheckModifiers } from './manual-price.utils';
 
-export function mergeItemStacks(items: IPricedItem[]) {
+export function mergeItemStacks(
+  items: IPricedItem[],
+  onMerge?: (stack: IPricedItem, member: IPricedItem) => void
+) {
   const mergedItems: IPricedItem[] = [];
 
   items.forEach((item) => {
@@ -25,6 +29,7 @@ export function mergeItemStacks(items: IPricedItem[]) {
     if (!foundItem) {
       mergedItems.push(clonedItem);
     } else {
+      onMerge?.(foundItem, item);
       const foundStackIndex = mergedItems.indexOf(foundItem);
       mergedItems[foundStackIndex].stackSize += item.stackSize;
       mergedItems[foundStackIndex].total =
@@ -82,6 +87,7 @@ export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
       name: name,
       typeLine: item.typeLine,
       baseType: item.baseType,
+      priceCheckModifiers: getPriceCheckModifiers(item),
       basePriceKey: baseInfluences
         ? getBasePriceKey(item.baseType, item.ilvl, baseInfluences)
         : plainBase.key,
