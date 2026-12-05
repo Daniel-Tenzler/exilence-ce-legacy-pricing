@@ -13,6 +13,7 @@ import {
   getStashPlainBaseMatch,
   normalizeBaseInfluences,
 } from './base-price.utils';
+import { getStashClusterPriceKey } from './cluster-price.utils';
 import { getModifierText } from './item-text.utils';
 import { getPriceCheckModifiers } from './manual-price.utils';
 
@@ -90,7 +91,7 @@ export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
       priceCheckModifiers: getPriceCheckModifiers(item),
       basePriceKey: baseInfluences
         ? getBasePriceKey(item.baseType, item.ilvl, baseInfluences)
-        : plainBase.key,
+        : getStashClusterPriceKey(item) ?? plainBase.key,
       basePriceRejection: plainBase.reason,
       frameType: item.frameType,
       calculated: 0,

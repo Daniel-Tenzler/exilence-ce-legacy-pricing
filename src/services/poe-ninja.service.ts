@@ -9,6 +9,7 @@ import {
 } from '../interfaces/poe-ninja/poe-ninja-exchange-overview.interface';
 import { IPoeNinjaItemOverview } from '../interfaces/poe-ninja/poe-ninja-item-overview.interface';
 import { getBasePriceInfo, getBasePriceKey, getPlainBasePriceKey } from '../utils/base-price.utils';
+import { getClusterPriceKey } from '../utils/cluster-price.utils';
 import {
   getExternalPriceFromNinjaCurrencyItem,
   getExternalPriceFromNinjaExchangeLine,
@@ -93,8 +94,8 @@ function getItemCategories() {
     'Invitation',
     'Memory',
     'BaseType',
+    'ClusterJewel',
     //'ForbiddenJewel', overlaps with UniqueJewel
-    //'ClusterJewel',
     //'ValdoMap',
     //'IncursionTemple',
   ];
@@ -131,6 +132,17 @@ function getItemPrices(league: string) {
               type === 'BaseType' ? getBasePriceInfo(response.data.lines) : undefined;
             return response.data.lines.flatMap((line) => {
               const price = getExternalPriceFromNinjaItem(line, type, league);
+              if (type === 'ClusterJewel') {
+                const basePriceKey = getClusterPriceKey(
+                  line.baseType,
+                  line.name,
+                  line.variant,
+                  line.levelRequired
+                );
+                return basePriceKey && Number.isFinite(line.chaosValue) && line.chaosValue > 0
+                  ? [{ ...price, basePriceKey }]
+                  : [];
+              }
               if (!infoByLine) {
                 return [price];
               }

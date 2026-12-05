@@ -5,6 +5,7 @@ import { IExternalPrice } from '../interfaces/external-price.interface';
 import { IItem } from '../interfaces/item.interface';
 import { IPoeNinjaItemOverviewLine } from '../interfaces/poe-ninja/poe-ninja-item-overview-line.interface';
 import { getBasePriceInfo, getBasePriceKey, getPlainBasePriceKey } from '../utils/base-price.utils';
+import { getClusterPriceKey } from '../utils/cluster-price.utils';
 import { mapItemsToPricedItems, mergeItemStacks } from '../utils/item.utils';
 import { dedupePrices, findPrice } from '../utils/price.utils';
 import { auditSnapshot, formatUnpricedReport } from '../utils/pricing-audit.utils';
@@ -147,6 +148,25 @@ test('reports confidence and rejected items without counting exclusions in net w
   const included = auditSnapshot(tabs, prices, { ...settings, lowConfidencePricing: true }, 'Standard', pricingService.priceItem, mergeItemStacks);
   expect(included.pricedTabs[0].value).toBe(135);
   expect(included.audit.includedLowConfidence).toBe(125);
+});
+
+test('prices cluster jewels by enchant, passive count and item-level bracket', () => {
+  const baseType = 'Large Cluster Jewel';
+  const jewel = {
+    ...regalia, baseType, typeLine: baseType, influences: undefined, ilvl: 86,
+    enchantMods: ['Adds 8 Passive Skills', 'Added Small Passive Skills grant: 10% increased Attack Damage'],
+  };
+  const key = getClusterPriceKey(baseType, '10% increased Attack Damage', '8 passives', 84)!;
+  const prices = new Map([[key, {
+    ...basePrice, basePriceKey: key, name: '10% increased Attack Damage', variant: '8 passives', ilvl: 84,
+  }]]);
+  const [matching, lowerLevel, corrupted] = mapItemsToPricedItems([
+    jewel, { ...jewel, ilvl: 83 }, { ...jewel, corrupted: true },
+  ]);
+  expect(mergeItemStacks([matching, lowerLevel, corrupted])).toHaveLength(3);
+  expect(pricingService.priceItem(matching, [], prices).total).toBe(125);
+  expect(pricingService.priceItem(lowerLevel, [], prices).total).toBe(0);
+  expect(pricingService.priceItem(corrupted, [], prices).total).toBe(0);
 });
 
 test('prices clean uninfluenced bases only at their exact item level', () => {

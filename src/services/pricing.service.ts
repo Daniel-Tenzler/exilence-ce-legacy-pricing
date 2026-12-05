@@ -22,6 +22,9 @@ function priceItem(
       item.basePriceInfo = basePrice.basePriceInfo;
       item.priceObservationCount = basePrice.customPrice ? undefined : basePrice.count;
       item.priceListingCount = basePrice.listingCount;
+      if (item.basePriceKey.startsWith('cluster:')) {
+        item.priceMatchLabel = `${basePrice.name} · ${basePrice.variant} · ilvl ${basePrice.ilvl} bracket`;
+      }
     }
     if (basePrice || !item.basePriceKey.startsWith('plain:')) return item;
     item.basePriceKey = undefined;
