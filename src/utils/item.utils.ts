@@ -19,7 +19,7 @@ import { getStashFoulbornPriceKey } from './foulborn-price.utils';
 import { getStashGemStats } from './gem-price.utils';
 import { getModifierText } from './item-text.utils';
 import { getPriceCheckModifiers } from './manual-price.utils';
-import { getBlightMapName, getMapGeneration, getOpenTempleRooms } from './map-price.utils';
+import { getBlightMapName, getMapGeneration, getOpenTempleRooms, getTomeAreaLevel } from './map-price.utils';
 import { getAbyssUniqueVariant } from './unique-price.utils';
 import { getStashVisceraPriceKey, isViscera } from './viscera-price.utils';
 
@@ -114,6 +114,7 @@ export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
       basePriceRejection: plainBase.reason,
       mapGeneration: blightMapName ? getMapGeneration(item.icon) : undefined,
       templeRooms,
+      tomeAreaLevel: getTomeAreaLevel(item),
       frameType: viscera ? 15 : item.frameType,
       calculated: 0,
       inventoryId: item.inventoryId,
@@ -171,6 +172,7 @@ export function findItem<T extends IPricedItem>(array: T[], itemToFind: T) {
         (x.itemId === itemToFind.itemId && x.manualUnitPrice === itemToFind.manualUnitPrice)) &&
       x.mapGeneration === itemToFind.mapGeneration &&
       x.templeRooms?.join('\n') === itemToFind.templeRooms?.join('\n') &&
+      x.tomeAreaLevel === itemToFind.tomeAreaLevel &&
       (x.basePriceKey === itemToFind.basePriceKey ||
         (!x.basePriceKey && itemToFind.basePriceKey?.startsWith('[')) ||
         (!itemToFind.basePriceKey && x.basePriceKey?.startsWith('['))) &&

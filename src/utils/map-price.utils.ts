@@ -5,6 +5,23 @@ import { getModifierText, stripItemMarkup } from './item-text.utils';
 
 const blightMapName = /^(Blighted|Blight-ravaged) Map \(Tier (\d+)\)$/i;
 const chronicle = 'Chronicle of Atzoatl';
+const tome = 'Forbidden Tome';
+
+export function getTomeAreaLevel(item: Pick<IItem, 'name' | 'baseType' | 'typeLine' | 'ilvl' |
+  'properties' | 'notableProperties' | 'additionalProperties'>) {
+  if (![item.name, item.baseType, item.typeLine].includes(tome)) return undefined;
+  for (const property of [
+    ...(item.properties ?? []), ...(item.notableProperties ?? []), ...(item.additionalProperties ?? []),
+  ]) {
+    const text = stripItemMarkup(property.name ?? '').trim();
+    const match = /^Area Level\b\s*:?\s*(\d+)?/i.exec(text);
+    if (!match) continue;
+    const level = Number.parseInt(property.values?.[0]?.[0] ?? match[1] ?? '', 10);
+    if (level >= 68 && level <= 83) return level;
+  }
+  // The actual area is capped at 83, even for tomes dropped above that level.
+  return Number.isInteger(item.ilvl) && item.ilvl >= 68 ? Math.min(item.ilvl, 83) : undefined;
+}
 
 function cleanRoomName(text: string) {
   return stripItemMarkup(text.replace(/<\w+>\{([^{}]*)\}/g, '$1'))

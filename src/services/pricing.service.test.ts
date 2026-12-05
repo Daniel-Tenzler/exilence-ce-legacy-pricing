@@ -12,6 +12,7 @@ import { mapItemsToPricedItems, mergeItemStacks } from '../utils/item.utils';
 import { readManualPrices, saveManualPrice } from '../utils/manual-price.utils';
 import { dedupePrices, excludeLegacyMaps, findPrice, getExternalPriceFromNinjaExchangeLine } from '../utils/price.utils';
 import { auditSnapshot, formatUnpricedReport } from '../utils/pricing-audit.utils';
+import { getSuggestedTradeModifiers, getTomeSearchGroups, getTradeSearchUrl } from '../utils/trade-search.utils';
 import { getVisceraPriceKey } from '../utils/viscera-price.utils';
 import { pricingService } from './pricing.service';
 
@@ -396,6 +397,43 @@ test('matches alternate gem names and identified Lightpoacher socket variants', 
   ]);
 });
 
+test('groups Forbidden Tomes by displayed area level and chooses defining rare rolls', () => {
+  const tome = { ...regalia, name: '', baseType: 'Forbidden Tome', typeLine: 'Forbidden Tome', frameType: 5 };
+  const items = mapItemsToPricedItems([
+    { ...tome, ilvl: 85 },
+    { ...tome, ilvl: 83 },
+    { ...tome, ilvl: 85, properties: [{ name: 'Area Level', values: [['76']], type: 0, displayMode: 0 }] },
+    { ...regalia, name: 'Gale Butcher', typeLine: 'Viridian Jewel', baseType: 'Viridian Jewel',
+      corrupted: true, implicitMods: ['Corrupted Blood cannot be inflicted on you'] },
+    { ...regalia, name: 'Onslaught Road', typeLine: 'Titan Greaves', baseType: 'Titan Greaves',
+      explicitMods: ['30% increased Movement Speed', '+90 to maximum Life', '+39% to Cold Resistance',
+        '+40% to Lightning Resistance'], craftedMods: ['+13% to Fire and Chaos Resistances'] },
+  ]);
+  const { audit } = auditSnapshot(
+    [{ stashTabId: 'tab', value: 0, pricedItems: items }], [],
+    { lowConfidencePricing: true, totalPriceThreshold: 0, priceThreshold: 0 },
+    'Covens', pricingService.priceItem, mergeItemStacks
+  );
+  const rows = audit.groups['no-match'].rows;
+  const groups = getTomeSearchGroups('Covens', rows);
+  expect(groups.map(({ areaLevel, quantity }) => [areaLevel, quantity])).toEqual([[83, 2], [76, 1]]);
+  const query = JSON.parse(new URL(groups[0].url).searchParams.get('q')!).query;
+  expect(query).toMatchObject({ type: 'Forbidden Tome', filters: {
+    map_filters: { filters: { area_level: { min: 83 } } },
+  } });
+  expect(query.filters.misc_filters).toBeUndefined();
+  const lowerQuery = JSON.parse(new URL(groups[1].url).searchParams.get('q')!).query;
+  expect(lowerQuery.filters.map_filters.filters.area_level).toEqual({ min: 76, max: 76 });
+  const jewel = rows.find((row) => row.name.startsWith('Gale Butcher'))!;
+  const jewelQuery = JSON.parse(new URL(getTradeSearchUrl('Covens', jewel, getSuggestedTradeModifiers(jewel))!)
+    .searchParams.get('q')!).query;
+  expect(jewelQuery.stats).toEqual([{ type: 'and', filters: [{ id: 'implicit.stat_1658498488' }] }]);
+  const boots = rows.find((row) => row.name.startsWith('Onslaught Road'))!;
+  expect(getSuggestedTradeModifiers(boots)).toEqual([
+    '30% increased Movement Speed', '+90 to maximum Life', '+40% to Lightning Resistance', '+39% to Cold Resistance',
+  ]);
+});
+
 test('prices clean uninfluenced bases only at their exact item level', () => {
   const name = 'Amethyst Ring';
   const item = { ...regalia, name: '', baseType: name, typeLine: name, frameType: 0, influences: {} };
@@ -524,6 +562,72 @@ test('applies a saved price only to the exact stash item in its league', () => {
   saveManualPrice('Covens', 'manual-rare');
   expect(run('Covens').audit.manualValue).toBe(0);
   expect(() => saveManualPrice('Covens', 'manual-rare', 0)).toThrow();
+});
+
+test('builds a browser search from an audited rare and only its selected comparable rolls', () => {
+  const [rare] = mapItemsToPricedItems([{
+    ...regalia,
+    identified: true,
+    corrupted: false,
+    influences: {},
+    explicitMods: [
+      { description: '+45% to Fire Resistance', flags: { fractured: true } },
+      { description: '+91 to maximum Life' },
+      { description: '+12% chance to [Spell Suppression|Suppress Spell Damage]' },
+      { description: '+22% to Fire and Cold Resistances' },
+    ] as unknown as string[],
+  }]);
+  const { audit } = auditSnapshot(
+    [{ stashTabId: 'tab', value: 0, pricedItems: [rare] }],
+    [],
+    { lowConfidencePricing: true, totalPriceThreshold: 0, priceThreshold: 0 },
+    'Standard',
+    pricingService.priceItem,
+    mergeItemStacks,
+    { league: 'Private League', prices: new Map() }
+  );
+  const [row] = audit.groups['no-match'].rows;
+  expect(new URL(getTradeSearchUrl(audit.league, row)!).pathname).toBe('/trade/search/Standard');
+  expect(JSON.parse(new URL(getTradeSearchUrl(audit.league, row)!).searchParams.get('q')!).query.stats)
+    .toEqual([]);
+  const url = new URL(getTradeSearchUrl(audit.league, row, [
+    row.modifiers![0], row.modifiers![2], row.modifiers![3],
+  ])!);
+  expect(JSON.parse(url.searchParams.get('q')!)).toEqual({
+    query: {
+      status: { option: 'online' },
+      type: 'Vaal Regalia',
+      stats: [
+        { type: 'and', filters: [{ id: 'fractured.stat_3372524247', value: { min: 45 } }] },
+        { type: 'count', value: { min: 1 }, filters: [
+          { id: 'explicit.stat_3680664274', value: { min: 12 } },
+          { id: 'explicit.stat_492027537', value: { min: 12 } },
+        ] },
+      ],
+      filters: {
+        type_filters: { filters: { rarity: { option: 'rare' } } },
+        misc_filters: { filters: {
+          ilvl: { min: 86 },
+          corrupted: { option: 'false' },
+          fractured_item: { option: 'true' },
+        } },
+      },
+    },
+    sort: { price: 'asc' },
+  });
+});
+
+test('uses the base type from older audit rows without searching for a rare item name', () => {
+  const row = {
+    id: 'old', name: 'Fate Mantle Vaal Regalia', baseType: 'Vaal Regalia', quantity: 1, value: 0,
+    tabs: '', category: 'Equipment and bases', ilvl: 86,
+  };
+  const url = new URL(getTradeSearchUrl('Hardcore Standard', row)!);
+  expect(url.pathname).toBe('/trade/search/Hardcore%20Standard');
+  expect(JSON.parse(url.searchParams.get('q')!).query).toEqual({
+    type: 'Vaal Regalia', status: { option: 'online' }, stats: [],
+    filters: { misc_filters: { filters: { ilvl: { min: 86 } } } },
+  });
 });
 
 test('keeps the original market stack threshold and never merges it with a manual price', () => {

@@ -1,6 +1,7 @@
 import { IExternalPrice } from '../interfaces/external-price.interface';
 import { IPricedItem } from '../interfaces/priced-item.interface';
 import { IStashTabSnapshot } from '../interfaces/stash-tab-snapshot.interface';
+import { normalizeBaseInfluences } from './base-price.utils';
 import { matchCommodityPrices } from './commodity-price.utils';
 import { getGemPriceName, matchGemPrices } from './gem-price.utils';
 import { matchSpecialMapPrices } from './map-price.utils';
@@ -31,6 +32,18 @@ export interface PricingAuditRow {
   modifiers?: string[];
   itemDetails?: string[];
   manualUnitPrice?: number;
+  tradeItem?: {
+    frameType: number;
+    typeLine: string;
+    identified?: boolean;
+    corrupted: boolean;
+    links: number;
+    level: number;
+    quality: number;
+    mapTier: number;
+    tomeAreaLevel?: number;
+    influences?: string;
+  };
 }
 
 export interface PricingAuditCategory {
@@ -215,6 +228,18 @@ export function auditSnapshot(
         baseType: item.baseType || item.typeLine,
         ilvl: item.ilvl,
         modifiers: item.priceCheckModifiers,
+        tradeItem: {
+          frameType: item.frameType,
+          typeLine: item.typeLine,
+          identified: item.identified,
+          corrupted: item.corrupted,
+          links: item.links,
+          level: item.level,
+          quality: item.quality,
+          mapTier: item.tier,
+          tomeAreaLevel: item.tomeAreaLevel,
+          influences: item.frameType < 3 && !item.tier ? normalizeBaseInfluences(item.variant) : undefined,
+        },
         itemDetails: category
           ? [
               item.frameType === 4
@@ -222,6 +247,7 @@ export function auditSnapshot(
                 : '',
               item.tier ? `Map tier ${item.tier}` : '',
               item.mapGeneration ? `Atlas generation ${item.mapGeneration}` : '',
+              item.tomeAreaLevel ? `Sanctum area level ${item.tomeAreaLevel}` : '',
               item.templeRooms?.length ? `Open rooms: ${item.templeRooms.join(', ')}` : '',
               item.corrupted ? 'Corrupted' : '',
               item.variant ? `Variant: ${item.variant}` : '',

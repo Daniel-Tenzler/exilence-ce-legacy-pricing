@@ -21,6 +21,7 @@ export interface IPricedItem {
   priceCheckModifiers?: string[];
   mapGeneration?: number;
   templeRooms?: string[];
+  tomeAreaLevel?: number;
   frameType: number;
   total: number;
   calculated: number;
