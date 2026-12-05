@@ -10,6 +10,7 @@ import { getFoulbornPriceKey } from '../utils/foulborn-price.utils';
 import { mapItemsToPricedItems, mergeItemStacks } from '../utils/item.utils';
 import { dedupePrices, findPrice } from '../utils/price.utils';
 import { auditSnapshot, formatUnpricedReport } from '../utils/pricing-audit.utils';
+import { getVisceraPriceKey } from '../utils/viscera-price.utils';
 import { pricingService } from './pricing.service';
 
 vi.mock('../index', () => ({}));
@@ -286,6 +287,38 @@ test('prices clean uninfluenced bases only at their exact item level', () => {
   expect(totals).toEqual([18, 0, 0, 0]);
 });
 
+test('matches Viscera by full name and distinct implicit modifiers, not roll values', () => {
+  const name = "Coven Queen's Crown";
+  const item = {
+    ...regalia,
+    frameType: 15,
+    name: '',
+    typeLine: name,
+    baseType: name,
+    implicitMods: ['12% more Maximum Lightning Damage', '+1 to maximum number of Spectres'],
+  };
+  const key = getVisceraPriceKey(name, [
+    { text: '+1 to maximum number of Spectres' },
+    { text: '(10-12)% more Maximum Lightning Damage' },
+  ])!;
+  const quote = { ...basePrice, name, basePriceKey: key, calculated: 99 };
+  const [matching, wrongMod, wrongGrade, missingMods, newerPayload] = mapItemsToPricedItems([
+    item,
+    { ...item, implicitMods: ['12% more Maximum Fire Damage', item.implicitMods[1]] },
+    { ...item, typeLine: `Greater ${name}` },
+    { ...item, implicitMods: [] },
+    { ...item, frameType: undefined!, frameTypeId: 'Viscera' },
+  ]);
+  expect(mergeItemStacks([matching, wrongMod])).toHaveLength(2);
+  const market = new Map([[key, quote]]);
+  expect(
+    [matching, wrongMod, wrongGrade, missingMods, newerPayload].map(
+      (row) => pricingService.priceItem(row, [quote], market).total
+    )
+  ).toEqual([99, 0, 0, 0, 99]);
+  expect(pricingService.priceItem(matching, [], new Map()).total).toBe(0);
+});
+
 test('counts all unpriced categories and keeps the largest stacks with a fallback name', () => {
   const [gem, flask, unnamed, viscera] = mapItemsToPricedItems([
     { ...regalia, name: '', typeLine: 'Absolution', frameType: 4, stackSize: 7 },
@@ -310,13 +343,13 @@ test('counts all unpriced categories and keeps the largest stacks with a fallbac
   expect(group.categories).toMatchObject({
     Flasks: { stacks: 100, quantity: 100 },
     Gems: { stacks: 1, quantity: 7 },
-    'Other items': { stacks: 1, quantity: 12 },
+    Viscera: { stacks: 1, quantity: 12 },
     'Equipment and bases': { stacks: 1, quantity: 1 },
   });
   const copied = formatUnpricedReport(audit, 'no-match');
   expect(copied).toContain('Unpriced items — No usable match');
   expect(copied).toContain('Stacks: 103');
-  expect(copied).toContain("Baran's Head ×12 | Other items");
+  expect(copied).toContain("Baran's Head ×12 | Viscera");
   expect(copied).toContain('Absolution ×7 | Gems');
   expect(copied.match(/Aquamarine Flask ×1/g)).toHaveLength(100);
   expect(copied).toContain('Unnamed item ×1');
@@ -345,6 +378,46 @@ test('prices only the corresponding Foulborn modifier combination and link brack
   ];
   const prices = new Map(quotes.map((quote) => [quote.basePriceKey!, quote]));
   expect([single, double, unknown, sixLink].map((row) => pricingService.priceItem(row, quotes, prices).total)).toEqual([5, 9, 0, 0]);
+});
+
+test('matches marked-up gem properties, visceras and multi-line cluster enchants', () => {
+  const [gem, viscera, cluster] = mapItemsToPricedItems([
+    {
+      ...regalia,
+      name: '',
+      typeLine: 'Avenging Flame',
+      baseType: 'Flamewood Support',
+      frameType: 4,
+      hybrid: { properties: [{ name: '[GemLevel|Level]: %0', values: [['1', 0]] }] as IItem['properties'] },
+    },
+    {
+      ...regalia,
+      name: '',
+      typeLine: "Desert Queen's Crown",
+      frameType: 15,
+      implicitMods: ['36% increased Damage while [Blind]'],
+    },
+    {
+      ...regalia,
+      baseType: 'Large Cluster Jewel',
+      typeLine: 'Large Cluster Jewel',
+      ilvl: 83,
+      influences: {},
+      enchantMods: [
+        'Adds 8 Passive Skills',
+        'Added Small Passive Skills grant: Axe Attacks deal 12% increased Damage with Hits and Ailments\nAdded Small Passive Skills grant: Sword Attacks deal 12% increased Damage with Hits and Ailments',
+      ],
+    },
+  ]);
+  const gemPrice = { ...basePrice, basePriceKey: undefined, frameType: 4, name: 'Flamewood Support', level: 1, quality: 0 };
+  expect(pricingService.priceItem(gem, [gemPrice], new Map()).total).toBe(125);
+  expect(viscera.basePriceKey).toBe(getVisceraPriceKey("Desert Queen's Crown", ['(35-50)% increased Damage while Blind']));
+  expect(cluster.basePriceKey).toBe(getClusterPriceKey(
+    'Large Cluster Jewel',
+    'Sword Attacks deal 12% increased Damage with Hits and Ailments, Axe Attacks deal 12% increased Damage with Hits and Ailments',
+    '8 passives',
+    75
+  ));
 });
 
 test('uses foil only when the regular unique has no matching quote', () => {

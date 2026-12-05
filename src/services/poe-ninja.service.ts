@@ -11,6 +11,7 @@ import { IPoeNinjaItemOverview } from '../interfaces/poe-ninja/poe-ninja-item-ov
 import { getBasePriceInfo, getBasePriceKey, getPlainBasePriceKey } from '../utils/base-price.utils';
 import { getClusterPriceKey } from '../utils/cluster-price.utils';
 import { getFoulbornPriceKey } from '../utils/foulborn-price.utils';
+import { getVisceraPriceKey } from '../utils/viscera-price.utils';
 import {
   getExternalPriceFromNinjaCurrencyItem,
   getExternalPriceFromNinjaExchangeLine,
@@ -96,6 +97,7 @@ function getItemCategories() {
     'Memory',
     'BaseType',
     'ClusterJewel',
+    'Viscera',
     //'ForbiddenJewel', overlaps with UniqueJewel
     //'ValdoMap',
     //'IncursionTemple',
@@ -136,6 +138,12 @@ function getItemPrices(league: string) {
               if (line.itemClass === 3 && line.name.startsWith('Foulborn ')) {
                 const basePriceKey = getFoulbornPriceKey(line.name, price.variant, price.links);
                 return [{ ...price, basePriceKey }];
+              }
+              if (type === 'Viscera') {
+                const basePriceKey = getVisceraPriceKey(line.name, line.implicitModifiers ?? []);
+                return basePriceKey && Number.isFinite(line.chaosValue) && line.chaosValue > 0
+                  ? [{ ...price, basePriceKey }]
+                  : [];
               }
               if (type === 'ClusterJewel') {
                 const basePriceKey = getClusterPriceKey(

@@ -19,6 +19,7 @@ import { getStashGemStats } from './gem-price.utils';
 import { getModifierText } from './item-text.utils';
 import { getPriceCheckModifiers } from './manual-price.utils';
 import { getAbyssUniqueVariant } from './unique-price.utils';
+import { getStashVisceraPriceKey, isViscera } from './viscera-price.utils';
 
 export function mergeItemStacks(
   items: IPricedItem[],
@@ -71,10 +72,11 @@ export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
     const blighted = item.typeLine.indexOf('Blighted ') > -1;
     const necropolisCoffin = item.typeLine.indexOf('Filled Coffin') > -1;
     const beast = item.descrText === 'Right-click to add this to your bestiary.';
-    const baseInfluences = getCraftingBaseInfluences(item, mapTier);
+    const viscera = isViscera(item);
+    const baseInfluences = viscera ? undefined : getCraftingBaseInfluences(item, mapTier);
     const gemStats = item.frameType === 4 ? getStashGemStats(item) : undefined;
     const plainBase =
-      !baseInfluences
+      !viscera && !baseInfluences
         ? getStashPlainBaseMatch(item, mapTier)
         : {};
 
@@ -89,22 +91,24 @@ export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
     const mappedItem = {
       uuid: uuidv4(),
       itemId: item.id,
-      name: name,
+      name: viscera ? item.typeLine?.trim() || item.baseType : name,
       typeLine: item.typeLine,
       baseType: item.baseType,
       identified: item.identified,
       priceCheckModifiers: getPriceCheckModifiers(item),
-      basePriceKey: item.frameType === 3 && name.startsWith('Foulborn ')
+      basePriceKey: viscera
+        ? getStashVisceraPriceKey(item)
+        : item.frameType === 3 && name.startsWith('Foulborn ')
         ? getStashFoulbornPriceKey(item, name, getLinks((item.sockets ?? []).map((s) => s.group)))
         : baseInfluences
         ? getBasePriceKey(item.baseType, item.ilvl, baseInfluences)
         : getStashClusterPriceKey(item) ?? plainBase.key,
       basePriceRejection: plainBase.reason,
-      frameType: item.frameType,
+      frameType: viscera ? 15 : item.frameType,
       calculated: 0,
       inventoryId: item.inventoryId,
-      elder: Boolean(item.elder) || (isElderMap(item.implicitMods)),
-      shaper: Boolean(item.shaper) || (isShaperMap(item.implicitMods)),
+      elder: Boolean(item.elder) || (!viscera && isElderMap(item.implicitMods)),
+      shaper: Boolean(item.shaper) || (!viscera && isShaperMap(item.implicitMods)),
       blighted: blighted,
       coffin: necropolisCoffin,
       beast: beast,
@@ -128,7 +132,9 @@ export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
       totalStacksize: item.maxStackSize || 1,
       variant:
         baseInfluences ??
-        getItemVariant(item.sockets ?? [], item.explicitMods, name),
+        (!viscera
+          ? getItemVariant(item.sockets ?? [], item.explicitMods, name)
+          : ''),
       tab: tab
         ? [
             {

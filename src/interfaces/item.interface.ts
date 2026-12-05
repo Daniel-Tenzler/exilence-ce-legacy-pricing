@@ -32,6 +32,7 @@ export interface IItem {
   explicitMods: Array<string>;
   fracturedMods: Array<string>;
   frameType: number;
+  frameTypeId?: string;
   x: number;
   y: number;
   inventoryId: string;

@@ -56,6 +56,7 @@ type PriceItem = (
 ) => IPricedItem;
 
 function getAuditCategory(item: IPricedItem) {
+  if (item.frameType === 15) return 'Viscera';
   if (item.tier) return 'Maps';
   if (item.beast) return 'Beasts';
   if (item.frameType === 4) return 'Gems';

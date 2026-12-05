@@ -25,6 +25,8 @@ function priceItem(
       item.priceListingCount = basePrice.listingCount;
       if (item.basePriceKey.startsWith('cluster:')) {
         item.priceMatchLabel = `${basePrice.name} · ${basePrice.variant} · ilvl ${basePrice.ilvl} bracket`;
+      } else if (item.basePriceKey.startsWith('viscera:')) {
+        item.priceMatchLabel = `Viscera modifier: ${basePrice.variant}`;
       } else if (item.basePriceKey.startsWith('foulborn:')) {
         item.priceMatchLabel = `Foulborn variant: ${basePrice.variant}`;
       }
@@ -32,7 +34,7 @@ function priceItem(
     if (basePrice || !item.basePriceKey.startsWith('plain:')) return item;
     item.basePriceKey = undefined;
   }
-  if (item.frameType === 3 && item.name.startsWith('Foulborn ')) {
+  if (item.frameType === 15 || (item.frameType === 3 && item.name.startsWith('Foulborn '))) {
     return item;
   }
   if (item.name === 'Chaos Orb') {
