@@ -1,9 +1,19 @@
 import { IExternalPrice } from '../interfaces/external-price.interface';
 import { IItem } from '../interfaces/item.interface';
 import { IPricedItem } from '../interfaces/priced-item.interface';
+import { getModifierText, stripItemMarkup } from './item-text.utils';
 
 const blightMapName = /^(Blighted|Blight-ravaged) Map \(Tier (\d+)\)$/i;
+const chronicle = 'Chronicle of Atzoatl';
 
+function cleanRoomName(text: string) {
+  return stripItemMarkup(text.replace(/<\w+>\{([^{}]*)\}/g, '$1'))
+    .replace(/[’‘]/g, "'").trim();
+}
+
+function roomKey(text: string) {
+  return cleanRoomName(text).replace(/\s+\(Tier [1-3]\)$/i, '').toLowerCase();
+}
 
 export function getMapGeneration(icon?: string) {
   const image = icon && /^https:\/\/(?:web|www)\.poecdn\.com\/gen\/image\/([\w-]+=*)\//i.exec(icon);
@@ -27,7 +37,56 @@ export function getBlightMapName(item: IItem, mapTier: number) {
   }
 }
 
+export function getOpenTempleRooms(item: IItem) {
+  if (![item.baseType, item.typeLine, item.name].includes(chronicle)) return undefined;
+  const rooms = new Set<string>();
+  const blocked = new Set<string>();
+  const properties = [
+    ...(item.properties ?? []), ...(item.notableProperties ?? []),
+    ...(item.additionalProperties ?? []),
+  ];
+  const header = /^(Open|Obstructed|Closed|Blocked) Rooms\b\s*:?\s*/i;
+  const readBlock = (block: string) => {
+    let section: Set<string> | undefined;
+    for (const line of block.split(/\r?\n/)) {
+      const text = cleanRoomName(line);
+      const match = header.exec(text);
+      if (match) section = /^open$/i.test(match[1]) ? rooms : blocked;
+      if (!text || /^-{3,}$/.test(text)) {
+        section = undefined;
+        continue;
+      }
+      const room = text.slice(match?.[0].length ?? 0);
+      if (room && !/^%?\d+$/.test(room)) section?.add(room);
+    }
+  };
+  for (const property of properties) {
+    const title = cleanRoomName(property.name ?? '');
+    const match = header.exec(title);
+    if (!match) continue;
+    const values = (property.values ?? []).map(([value]) => value).filter(Boolean);
+    readBlock([title, ...values].join('\n'));
+  }
+  for (const block of [
+    item.secDescrText, item.descrText,
+    item.explicitMods?.map(getModifierText).join('\n'),
+    item.implicitMods?.map(getModifierText).join('\n'),
+  ]) {
+    if (block) readBlock(block);
+  }
+  const blockedKeys = new Set([...blocked].map(roomKey));
+  return [...rooms].filter((room) => !blockedKeys.has(roomKey(room))).sort();
+}
+
 export function matchSpecialMapPrices(item: IPricedItem, prices: IExternalPrice[]) {
+  if (item.templeRooms !== undefined) {
+    const rooms = new Set(item.templeRooms.map(roomKey));
+    const matches = prices.filter((price) => price.priceCategory === 'IncursionTemple' &&
+      Number.isFinite(price.calculated) && (price.calculated ?? 0) > 0 && rooms.has(roomKey(price.name)));
+    return matches
+      .sort((a, b) => (b.calculated ?? 0) - (a.calculated ?? 0) || b.count - a.count)
+      .slice(0, 1);
+  }
   if (!blightMapName.test(item.name) || item.frameType > 2) return undefined;
 
   const matches = prices.filter(

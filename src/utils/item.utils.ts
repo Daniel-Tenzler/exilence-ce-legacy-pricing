@@ -18,7 +18,7 @@ import { getStashFoulbornPriceKey } from './foulborn-price.utils';
 import { getStashGemStats } from './gem-price.utils';
 import { getModifierText } from './item-text.utils';
 import { getPriceCheckModifiers } from './manual-price.utils';
-import { getBlightMapName, getMapGeneration } from './map-price.utils';
+import { getBlightMapName, getMapGeneration, getOpenTempleRooms } from './map-price.utils';
 import { getAbyssUniqueVariant } from './unique-price.utils';
 import { getStashVisceraPriceKey, isViscera } from './viscera-price.utils';
 
@@ -77,6 +77,7 @@ export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
     const viscera = isViscera(item);
     const baseInfluences =
       viscera || blightMapName ? undefined : getCraftingBaseInfluences(item, mapTier);
+    const templeRooms = getOpenTempleRooms(item);
     const gemStats = item.frameType === 4 ? getStashGemStats(item) : undefined;
     const plainBase =
       !viscera && !blightMapName && !baseInfluences
@@ -108,11 +109,12 @@ export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
         : getStashClusterPriceKey(item) ?? plainBase.key,
       basePriceRejection: plainBase.reason,
       mapGeneration: blightMapName ? getMapGeneration(item.icon) : undefined,
+      templeRooms,
       frameType: viscera ? 15 : item.frameType,
       calculated: 0,
       inventoryId: item.inventoryId,
-      elder: Boolean(item.elder) || (!viscera && !blightMapName && isElderMap(item.implicitMods)),
-      shaper: Boolean(item.shaper) || (!viscera && !blightMapName && isShaperMap(item.implicitMods)),
+      elder: Boolean(item.elder) || (!viscera && !blightMapName && templeRooms === undefined && isElderMap(item.implicitMods)),
+      shaper: Boolean(item.shaper) || (!viscera && !blightMapName && templeRooms === undefined && isShaperMap(item.implicitMods)),
       blighted: blighted,
       coffin: necropolisCoffin,
       beast: beast,
@@ -136,7 +138,7 @@ export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
       totalStacksize: item.maxStackSize || 1,
       variant:
         baseInfluences ??
-        (!viscera && !blightMapName
+        (!viscera && !blightMapName && templeRooms === undefined
           ? getItemVariant(item.sockets ?? [], item.explicitMods, name)
           : ''),
       tab: tab
@@ -162,6 +164,7 @@ export function findItem<T extends IPricedItem>(array: T[], itemToFind: T) {
     (x) =>
       x.name === itemToFind.name &&
       x.mapGeneration === itemToFind.mapGeneration &&
+      x.templeRooms?.join('\n') === itemToFind.templeRooms?.join('\n') &&
       (x.basePriceKey === itemToFind.basePriceKey ||
         (!x.basePriceKey && itemToFind.basePriceKey?.startsWith('[')) ||
         (!itemToFind.basePriceKey && x.basePriceKey?.startsWith('['))) &&

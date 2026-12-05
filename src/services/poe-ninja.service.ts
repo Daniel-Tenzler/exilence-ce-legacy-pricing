@@ -97,10 +97,10 @@ function getItemCategories() {
     'Memory',
     'BaseType',
     'ClusterJewel',
+    'IncursionTemple',
     'Viscera',
     //'ForbiddenJewel', overlaps with UniqueJewel
     //'ValdoMap',
-    //'IncursionTemple',
   ];
   return categories;
 }

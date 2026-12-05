@@ -72,7 +72,7 @@ export function getExternalPriceFromNinjaItem(
     tier: item.mapTier ?? (mapTierMatch ? +mapTierMatch[1] : 0),
     count: item.count ?? 0,
     listingCount: item.listingCount,
-    priceCategory: isBlightMap ? type : undefined,
+    priceCategory: isBlightMap || type === 'IncursionTemple' ? type : undefined,
     mapGeneration: isBlightMap
       ? getMapGeneration(item.icon) ?? (generation ? Number(generation[1]) : undefined)
       : undefined,

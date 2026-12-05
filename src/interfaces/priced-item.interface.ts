@@ -18,6 +18,7 @@ export interface IPricedItem {
   priceIsEstimate?: boolean;
   priceCheckModifiers?: string[];
   mapGeneration?: number;
+  templeRooms?: string[];
   frameType: number;
   total: number;
   calculated: number;

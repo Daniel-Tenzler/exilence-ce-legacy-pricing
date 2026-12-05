@@ -272,6 +272,53 @@ test('matches Blighted Maps by generation and keeps fallback estimates out of Co
   expect(run(true).pricedTabs[0].pricedItems[1].mapGeneration).toBeUndefined();
 });
 
+test('uses the single highest-priced open room on a Chronicle and excludes blocked rooms', () => {
+  const name = 'Chronicle of Atzoatl';
+  const [temple, noRoomData, propertyRooms] = mapItemsToPricedItems([
+    {
+      ...regalia,
+      name: '',
+      typeLine: name,
+      baseType: name,
+      frameType: 5,
+      explicitMods: ['Open Rooms:', 'Tombs', "Doryani's Institute (Tier 3)", 'Obstructed Rooms:', 'Locus of Corruption (Tier 3)'],
+    },
+    {
+      ...regalia,
+      name: '',
+      typeLine: name,
+      baseType: name,
+      frameType: 5,
+      flavourText: ['Locus of Corruption (Tier 3)'],
+    },
+    {
+      ...regalia,
+      name: '',
+      typeLine: name,
+      frameType: 5,
+      additionalProperties: [{
+        name: 'Open Rooms: %0',
+        values: [['Tombs\n<default>{Doryani’s Institute}\nBlocked Rooms: Locus of Corruption']],
+        type: 0,
+        displayMode: 0,
+      }],
+    },
+  ]);
+  const prices: IExternalPrice[] = [
+    { name: 'Locus of Corruption (Tier 3)', count: 50, calculated: 800, icon: '', priceCategory: 'IncursionTemple' },
+    { name: "Doryani's Institute (Tier 3)", count: 50, calculated: 100, icon: '', priceCategory: 'IncursionTemple' },
+    { name: 'Tombs', count: 50, calculated: 10, icon: '', priceCategory: 'IncursionTemple' },
+  ];
+  expect(pricingService.priceItem(temple, prices, new Map())).toMatchObject({
+    name,
+    total: 100,
+    priceIsEstimate: true,
+    priceMatchLabel: "Open room estimate: Doryani's Institute (Tier 3)",
+  });
+  expect(pricingService.priceItem(noRoomData, prices, new Map()).total).toBe(0);
+  expect(pricingService.priceItem(propertyRooms, prices, new Map()).total).toBe(100);
+});
+
 test('matches alternate gem names and identified Lightpoacher socket variants', () => {
   const property = (name: string, value: string) => ({
     name, values: [[value]], type: 0, displayMode: 0,

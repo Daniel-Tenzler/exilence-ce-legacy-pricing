@@ -39,7 +39,9 @@ export interface IItem {
   socketedItems: Array<ISocketedItem>;
   properties: Array<IProperty>;
   notableProperties?: Array<IProperty>;
+  additionalProperties?: Array<IProperty>;
   hybrid?: { properties?: IProperty[] };
+  secDescrText?: string;
   searing?: boolean;
   tangled?: boolean;
   flavourText: Array<string>;

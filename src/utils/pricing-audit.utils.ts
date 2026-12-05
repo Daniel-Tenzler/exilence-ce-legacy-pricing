@@ -58,6 +58,7 @@ type PriceItem = (
 
 function getAuditCategory(item: IPricedItem) {
   if (item.frameType === 15) return 'Viscera';
+  if (item.templeRooms !== undefined) return 'Chronicles';
   if (item.tier) return 'Maps';
   if (item.beast) return 'Beasts';
   if (item.frameType === 4) return 'Gems';
@@ -134,11 +135,16 @@ export function auditSnapshot(
   const eligibleQuotes = new Map<string, IExternalPrice>();
   const allByName = new Map<string, IExternalPrice[]>();
   const eligibleByName = new Map<string, IExternalPrice[]>();
+  const templeQuotes: IExternalPrice[] = [];
   const isEligible = (price: IExternalPrice) =>
     (settings.lowConfidencePricing || price.count > 10) &&
     (settings.totalPriceThreshold !== 0 ||
       (!!price.calculated && price.calculated >= settings.priceThreshold));
   for (const price of prices) {
+    if (price.priceCategory === 'IncursionTemple') {
+      templeQuotes.push(price);
+      continue;
+    }
     const eligible = isEligible(price);
     if (price.basePriceKey) {
       allQuotes.set(price.basePriceKey, price);
@@ -186,6 +192,7 @@ export function auditSnapshot(
       match:
         item.priceMatchLabel ??
         baseReason ??
+        (item.templeRooms?.length === 0 ? 'Open room data unavailable' : undefined) ??
         (item.basePriceInfo
           ? `${item.basePriceInfo.baseName} · ilvl ${item.basePriceInfo.exact.ilvl} · ${item.basePriceInfo.exact.influence ?? 'Uninfluenced'}`
           : undefined),
@@ -203,6 +210,7 @@ export function auditSnapshot(
                 : '',
               item.tier ? `Map tier ${item.tier}` : '',
               item.mapGeneration ? `Atlas generation ${item.mapGeneration}` : '',
+              item.templeRooms?.length ? `Open rooms: ${item.templeRooms.join(', ')}` : '',
               item.corrupted ? 'Corrupted' : '',
               item.variant ? `Variant: ${item.variant}` : '',
             ].filter(Boolean)
@@ -233,7 +241,7 @@ export function auditSnapshot(
         ? matchGemPrices(item, candidates)
         : (item.frameType === 3 || item.frameType === 10) && !item.basePriceKey && !item.name.startsWith('Foulborn ')
         ? matchUniquePrices(item, candidates)
-          : matchSpecialMapPrices(item, candidates);
+          : matchSpecialMapPrices(item, item.templeRooms ? templeQuotes : candidates);
       const eligible = specificMatches
         ? specificMatches.length === 1
           ? specificMatches.filter(isEligible)

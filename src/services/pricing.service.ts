@@ -155,6 +155,9 @@ function priceItem(
     } else if (item.frameType === 10 && price.frameType === 3) {
       item.priceIsEstimate = !customPrice;
       item.priceMatchLabel = 'Price comparison: regular unique';
+    } else if (price.priceCategory === 'IncursionTemple') {
+      item.priceIsEstimate = true;
+      item.priceMatchLabel = `Open room estimate: ${price.name}`;
     } else if (specialMapPrices) {
       item.priceIsEstimate = item.mapGeneration === undefined;
       item.priceMatchLabel = item.priceIsEstimate
