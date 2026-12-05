@@ -12,6 +12,7 @@ type SnapshotHistoryChartProps = {
   playerData?: IConnectionChartSeries[];
   groupData?: IGroupChartSeries[];
   showIndividualTabs?: boolean;
+  divineRate?: number;
 };
 
 type ChartSeries = {
@@ -25,6 +26,7 @@ const SnapshotHistoryChart = ({
   playerData,
   groupData,
   showIndividualTabs,
+  divineRate,
 }: SnapshotHistoryChartProps) => {
   const theme = useTheme();
 
@@ -61,6 +63,7 @@ const SnapshotHistoryChart = ({
     seriesData = data;
   }
 
+  const unit = divineRate ? 'd' : 'c';
   const options = {
     chart: {
       height,
@@ -79,6 +82,17 @@ const SnapshotHistoryChart = ({
     },
     xAxis: {
       type: 'datetime',
+    },
+    yAxis: {
+      labels: {
+        formatter(this: HC.AxisLabelsFormatterContextObject) {
+          return `${this.axis.defaultLabelFormatter.call(this)} ${unit}`;
+        },
+      },
+    },
+    tooltip: {
+      valueSuffix: ` ${unit}`,
+      valueDecimals: divineRate ? 2 : -1,
     },
     legend: {
       enabled: showIndividualTabs ? true : false,
@@ -123,7 +137,15 @@ const SnapshotHistoryChart = ({
         threshold: null,
       },
     },
-    series: seriesData,
+    series: divineRate
+      ? seriesData.map((series) => ({
+          ...series,
+          data: series.data.map(([timestamp, chaos]) => [
+            timestamp,
+            chaos == null ? chaos : chaos / divineRate,
+          ]),
+        }))
+      : seriesData,
   };
 
   return (

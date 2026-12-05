@@ -37,11 +37,13 @@ const actionStyle: React.CSSProperties = {
 
 type Props = {
   audit?: PricingAudit;
+  rate?: number;
+  unit?: string;
   openLink: (url: string) => void;
   copyText: (text: string) => void;
 };
 
-export default function PricingAuditPanel({ audit, openLink, copyText }: Props) {
+export default function PricingAuditPanel({ audit, rate = 1, unit = 'c', openLink, copyText }: Props) {
   const [editor, setEditor] = React.useState<{
     id: string;
     league: string;
@@ -74,7 +76,7 @@ export default function PricingAuditPanel({ audit, openLink, copyText }: Props) 
       );
     }
   };
-  const format = (chaos: number) => `${money.format(chaos)} c`;
+  const format = (chaos: number) => `${money.format(chaos / rate)} ${unit}`;
   const renderRow = (row: PricingAuditRow, issue: PricingIssue) => {
     const activeEditor = editor?.league === league && editor?.id === row.id ? editor : undefined;
     const tradeModifiers = activeEditor?.tradeModifiers ?? getSuggestedTradeModifiers(row);

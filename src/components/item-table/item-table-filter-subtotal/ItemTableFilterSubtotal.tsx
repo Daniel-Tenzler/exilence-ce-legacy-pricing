@@ -10,24 +10,25 @@ import useStyles from './ItemTableFilterSubtotal.styles';
 
 type ItemTableFilterSubtotalProps = {
   array: IPricedItem[];
+  divineRate?: number;
 };
 
-const ItemTableFilterSubtotal = ({ array }: ItemTableFilterSubtotalProps) => {
+const ItemTableFilterSubtotal = ({ array, divineRate }: ItemTableFilterSubtotalProps) => {
   const { t } = useTranslation();
   const classes = useStyles();
   const { priceStore, settingStore, uiStateStore } = useStores();
 
   let value = array.map((i) => i.total).reduce((a, b) => a + b, 0);
 
-  if (settingStore.currency === 'exalt') {
+  if (divineRate) {
+    value /= divineRate;
+  } else if (settingStore.currency === 'exalt') {
     if (priceStore.exaltedPrice) {
       value = value / priceStore.exaltedPrice;
     } else {
       value = 0;
     }
-  }
-
-  if (settingStore.currency === 'divine') {
+  } else if (settingStore.currency === 'divine') {
     if (priceStore.divinePrice) {
       value = value / priceStore.divinePrice;
     } else {
@@ -49,7 +50,7 @@ const ItemTableFilterSubtotal = ({ array }: ItemTableFilterSubtotalProps) => {
         <Paper className={clsx(classes.paper)}>
           {t('label.filter_total')}
           <span style={{ color: rarityColors.currency }}>
-            &nbsp;{sumString} {settingStore.activeCurrency.short}
+            &nbsp;{sumString} {divineRate ? 'd' : settingStore.activeCurrency.short}
           </span>
         </Paper>
       )}

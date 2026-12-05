@@ -107,17 +107,21 @@ const useStyles = makeStyles((theme: Theme) => ({
 type ItemTableContainerProps = {
   bulkSellView?: boolean;
   searchFilterText: string;
+  divineRate?: number;
 };
 
 const ItemTableContainer = ({
   bulkSellView = false,
   searchFilterText = '',
+  divineRate,
 }: ItemTableContainerProps) => {
   const { accountStore, signalrStore, uiStateStore } = useStores();
   const activeProfile = accountStore!.getSelectedAccount.activeProfile;
   const { activeGroup } = signalrStore!;
   const classes = useStyles();
   const { t } = useTranslation();
+  const tableDivineRate =
+    !bulkSellView && uiStateStore.itemTableSelection === 'latest' ? divineRate : undefined;
   const getItems = useMemo(() => {
     if (activeProfile) {
       return activeGroup && !bulkSellView ? activeGroup.items : activeProfile.items;
@@ -155,6 +159,7 @@ const ItemTableContainer = ({
         defaultColumn,
         data,
         initialState,
+        divineRate: tableDivineRate,
       },
       useColumnOrder,
       useFilters,
@@ -278,7 +283,7 @@ const ItemTableContainer = ({
                     clearFilter={() => handleFilter(undefined, '')}
                     searchText={searchFilterText}
                   />
-                  <ItemTableFilterSubtotal array={getItems} />
+                   <ItemTableFilterSubtotal array={getItems} divineRate={tableDivineRate} />
                 </Stack>
               </Grid>
               <Grid item className={classes.actionArea} id="items-table-actions" md={5}>

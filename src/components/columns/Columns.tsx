@@ -6,7 +6,7 @@ import clsx from 'clsx';
 import { observer } from 'mobx-react-lite';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Column } from 'react-table';
+import { Column, HeaderProps } from 'react-table';
 import { useStores } from '../..';
 import { itemColors, primaryLighter, rarityColors } from '../../assets/themes/exilence-theme';
 import { ISparkLineDetails } from '../../interfaces/external-price.interface';
@@ -197,7 +197,9 @@ export function itemValue(options: {
   const { header, accessor, editable, placeholder, cumulative, diff } = options;
 
   return {
-    Header: header,
+    id: accessor ?? header,
+    Header: ({ divineRate }: HeaderProps<object>) =>
+      divineRate ? header.replace(/ \(c\)$/, ' (d)') : header,
     accessor,
     align: 'right',
     sortType: 'basic',
@@ -217,7 +219,7 @@ export function itemValue(options: {
       }
       return (
         <ItemValueCell
-          value={value}
+          value={data.divineRate && typeof value === 'number' ? value / data.divineRate : value}
           editable={editable}
           pricedItem={data.row.original}
           placeholder={placeholder}

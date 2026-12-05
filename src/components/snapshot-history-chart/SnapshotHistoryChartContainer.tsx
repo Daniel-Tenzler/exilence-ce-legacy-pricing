@@ -7,11 +7,13 @@ import SnapshotHistoryChart from './SnapshotHistoryChart';
 type SnapshotHistoryChartContainerProps = {
   showIndividualTabs?: boolean;
   chartHeight?: number;
+  divineRate?: number;
 };
 
 const SnapshotHistoryChartContainer = ({
   showIndividualTabs,
   chartHeight,
+  divineRate,
 }: SnapshotHistoryChartContainerProps) => {
   const { accountStore, signalrStore } = useStores();
 
@@ -25,6 +27,7 @@ const SnapshotHistoryChartContainer = ({
       groupData={showIndividualTabs ? undefined : activeGroup?.chartData}
       playerData={showIndividualTabs ? activeProfile?.tabChartData : activeProfile?.chartData}
       showIndividualTabs={showIndividualTabs}
+      divineRate={divineRate}
     />
   );
 };

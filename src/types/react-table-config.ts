@@ -62,7 +62,9 @@ declare module 'react-table' {
       UsePaginationOptions<D>,
       UseResizeColumnsOptions<D>,
       UseRowSelectOptions<D>,
-      UseSortByOptions<D> {}
+      UseSortByOptions<D> {
+    divineRate?: number;
+  }
 
   export interface Hooks<D extends object = {}>
     extends UseExpandedHooks<D>,

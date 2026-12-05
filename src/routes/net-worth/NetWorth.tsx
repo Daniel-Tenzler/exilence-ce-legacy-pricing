@@ -4,7 +4,16 @@ import ShowChartIcon from '@mui/icons-material/ShowChart';
 import StackedLineChartIcon from '@mui/icons-material/StackedLineChart';
 import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 import UpdateIcon from '@mui/icons-material/Update';
-import { Box, Grid, Skeleton, Tooltip, Typography, useTheme } from '@mui/material';
+import {
+  Box,
+  FormControlLabel,
+  Grid,
+  Skeleton,
+  Switch,
+  Tooltip,
+  Typography,
+  useTheme,
+} from '@mui/material';
 import { observer } from 'mobx-react-lite';
 import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +32,7 @@ import OverviewWidgetContent from '../../components/overview-widget-content/Over
 import SnapshotHistoryChartContainer from '../../components/snapshot-history-chart/SnapshotHistoryChartContainer';
 import SparklineChart from '../../components/sparkline-chart/SparklineChart';
 import Widget from '../../components/widget/Widget';
+import { useLocalStorage } from '../../hooks/use-local-storage';
 import { electronService } from '../../services/electron.service';
 import { getSnapshotCardValue } from '../../utils/snapshot.utils';
 import { openCustomLink, openLink } from '../../utils/window.utils';
@@ -40,6 +50,13 @@ const NetWorth = () => {
   const { activeGroup } = signalrStore!;
   const { t } = useTranslation();
   const classes = useStyles();
+  const [useDivines, setUseDivines] = useLocalStorage('exilenceCE:itemTable:useDivines', false);
+  const divinePrice = priceStore.divinePrice;
+  const availableDivineRate =
+    typeof divinePrice === 'number' && Number.isFinite(divinePrice) && divinePrice > 0
+      ? divinePrice
+      : undefined;
+  const divineRate = useDivines === true ? availableDivineRate : undefined;
 
   const loading = () => {
     return !uiStateStore.profilesLoaded || uiStateStore.isValidating;
@@ -202,6 +219,32 @@ const NetWorth = () => {
           </Widget>
         </Grid>
         <Grid item xs={12}>
+          <Box display="flex" alignItems="center" flexWrap="wrap">
+            <FormControlLabel
+              control={
+                <Switch
+                  id="exilence-use-divines"
+                  size="small"
+                  checked={useDivines === true}
+                  disabled={!availableDivineRate}
+                  onChange={(_, checked) => setUseDivines(checked)}
+                  inputProps={{ 'aria-describedby': 'divine-display-rate' }}
+                />
+              }
+              label={t('label.use_divines')}
+            />
+            <Typography id="divine-display-rate" variant="caption" color="text.secondary">
+              {availableDivineRate
+                ? t('label.divine_display_rate', {
+                    rate: availableDivineRate.toLocaleString(undefined, {
+                      maximumFractionDigits: 2,
+                    }),
+                  })
+                : t('label.divine_rate_unavailable')}
+            </Typography>
+          </Box>
+        </Grid>
+        <Grid item xs={12}>
           <Grid container spacing={2}>
             <Grid item xs={7}>
               {/* todo: this block should be refactored to its own component */}
@@ -233,7 +276,7 @@ const NetWorth = () => {
                   >
                     <Grid container>
                       <Grid item xs={12}>
-                        <SnapshotHistoryChartContainer />
+                        <SnapshotHistoryChartContainer divineRate={divineRate} />
                       </Grid>
                       <Grid item xs={12}>
                         <ChartToolboxContainer />
@@ -275,6 +318,7 @@ const NetWorth = () => {
                         <SnapshotHistoryChartContainer
                           chartHeight={tabChartHeight}
                           showIndividualTabs
+                          divineRate={divineRate}
                         />
                       </Grid>
                     </Grid>
@@ -344,7 +388,10 @@ const NetWorth = () => {
                 }}
               >
                 {uiStateStore!.showItemTableFilter && <ItemTableFilterSection />}
-                <ItemTableContainer searchFilterText={uiStateStore!.itemTableFilterText} />
+                <ItemTableContainer
+                  searchFilterText={uiStateStore!.itemTableFilterText}
+                  divineRate={divineRate}
+                />
               </AccordionDetails>
             </Accordion>
           )}
@@ -353,6 +400,8 @@ const NetWorth = () => {
           <Grid item xs={12}>
             <PricingAuditPanel
               audit={priceAudit}
+              rate={divineRate}
+              unit={divineRate ? 'd' : 'c'}
               openLink={openCustomLink}
               copyText={(text) => electronService.clipboard.writeText(text)}
             />
