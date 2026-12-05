@@ -7,6 +7,13 @@ import { IProperty } from '../interfaces/property.interface';
 import { ISocket } from '../interfaces/socket.interface';
 import { IStashTabSnapshot } from '../interfaces/stash-tab-snapshot.interface';
 import { ICompactTab, IStashTab } from '../interfaces/stash.interface';
+import {
+  getBasePriceKey,
+  getCraftingBaseInfluences,
+  getStashPlainBaseMatch,
+  normalizeBaseInfluences,
+} from './base-price.utils';
+import { getModifierText } from './item-text.utils';
 
 export function mergeItemStacks(items: IPricedItem[]) {
   const mergedItems: IPricedItem[] = [];
@@ -55,6 +62,11 @@ export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
     const blighted = item.typeLine.indexOf('Blighted ') > -1;
     const necropolisCoffin = item.typeLine.indexOf('Filled Coffin') > -1;
     const beast = item.descrText === 'Right-click to add this to your bestiary.';
+    const baseInfluences = getCraftingBaseInfluences(item, mapTier);
+    const plainBase =
+      !baseInfluences
+        ? getStashPlainBaseMatch(item, mapTier)
+        : {};
 
     let name =
       mapTier && item.frameType !== 3
@@ -69,11 +81,16 @@ export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
       itemId: item.id,
       name: name,
       typeLine: item.typeLine,
+      baseType: item.baseType,
+      basePriceKey: baseInfluences
+        ? getBasePriceKey(item.baseType, item.ilvl, baseInfluences)
+        : plainBase.key,
+      basePriceRejection: plainBase.reason,
       frameType: item.frameType,
       calculated: 0,
       inventoryId: item.inventoryId,
-      elder: (item.elder !== undefined ? item.elder : false) || isElderMap(item.implicitMods),
-      shaper: (item.shaper !== undefined ? item.shaper : false) || isShaperMap(item.implicitMods),
+      elder: Boolean(item.elder) || (isElderMap(item.implicitMods)),
+      shaper: Boolean(item.shaper) || (isShaperMap(item.implicitMods)),
       blighted: blighted,
       coffin: necropolisCoffin,
       beast: beast,
@@ -90,16 +107,14 @@ export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
           : 0,
       sockets: item.sockets !== undefined && item.sockets !== null ? item.sockets.length : 0,
       quality:
-        item.properties !== null && item.properties !== undefined ? getQuality(item.properties) : 0,
+        item.properties ? getQuality(item.properties) : 0,
       level:
-        item.properties !== null && item.properties !== undefined ? getLevel(item.properties) : 0,
+        item.properties ? getLevel(item.properties) : 0,
       stackSize: item.stackSize || 1,
       totalStacksize: item.maxStackSize || 1,
-      variant: getItemVariant(
-        item.sockets,
-        item.explicitMods,
-        getItemName(item.name, item.typeLine)
-      ),
+      variant:
+        baseInfluences ??
+        getItemVariant(item.sockets ?? [], item.explicitMods, getItemName(item.name, item.typeLine)),
       tab: tab
         ? [
             {
@@ -116,9 +131,17 @@ export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
 }
 
 export function findItem<T extends IPricedItem>(array: T[], itemToFind: T) {
+  // The snapshot API preserves variant and ilvl, even if it drops the local price key.
+  const baseInfluences =
+    itemToFind.frameType < 3 ? normalizeBaseInfluences(itemToFind.variant) : undefined;
   return array.find(
     (x) =>
       x.name === itemToFind.name &&
+      (x.basePriceKey === itemToFind.basePriceKey ||
+        (!x.basePriceKey && itemToFind.basePriceKey?.startsWith('[')) ||
+        (!itemToFind.basePriceKey && x.basePriceKey?.startsWith('['))) &&
+      (x.frameType >= 3 || normalizeBaseInfluences(x.variant) === baseInfluences) &&
+      (!baseInfluences || x.ilvl === itemToFind.ilvl) &&
       (x.typeLine.indexOf(' Map') > -1 || x.quality === itemToFind.quality) &&
       x.links === itemToFind.links &&
       x.level === itemToFind.level &&
@@ -223,21 +246,21 @@ export function getItemName(name: string, typeline?: string) {
 
 export function isElderMap(implicitMods: any): boolean {
   if (implicitMods) {
-    return implicitMods.some((im) => im.description.includes('Elder'));
+    return implicitMods.some((mod) => getModifierText(mod).includes('Elder'));
   }
   return false;
 }
 
 export function isShaperMap(implicitMods: any): boolean {
   if (implicitMods) {
-    return implicitMods.some((im) => im.description.includes('Shaper'));
+    return implicitMods.some((mod) => getModifierText(mod).includes('Shaper'));
   }
   return false;
 }
 
 export function getItemVariant(sockets: ISocket[], explicitMods: any, name: string): string {
   if (explicitMods) {
-    const watchStoneUsesMod = explicitMods.find((em) => em.description.includes('uses remaining'));
+    const watchStoneUsesMod = explicitMods.map(getModifierText).find((mod) => mod.includes('uses remaining'));
     if (watchStoneUsesMod) {
       return watchStoneUsesMod.split(' ')[0];
     }

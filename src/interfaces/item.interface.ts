@@ -15,6 +15,7 @@ export interface IItem {
   name: string;
   shaper: boolean;
   elder: boolean;
+  influences?: { [name: string]: boolean };
   baseType: string;
   fractured: boolean;
   synthesised: boolean;
@@ -22,6 +23,10 @@ export interface IItem {
   identified: boolean;
   corrupted: boolean;
   lockedToCharacter: boolean;
+  lockedToAccount?: boolean;
+  duplicated?: boolean;
+  unmodifiable?: boolean;
+  unmodifiableExceptChaos?: boolean;
   requirements: Array<IRequirement>;
   implicitMods: Array<string>;
   explicitMods: Array<string>;
@@ -32,6 +37,8 @@ export interface IItem {
   inventoryId: string;
   socketedItems: Array<ISocketedItem>;
   properties: Array<IProperty>;
+  searing?: boolean;
+  tangled?: boolean;
   flavourText: Array<string>;
   craftedMods: Array<string>;
   enchantMods: Array<string>;

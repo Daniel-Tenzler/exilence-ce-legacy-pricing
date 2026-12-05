@@ -8,6 +8,7 @@ import {
   IPoeNinjaExchangeOverviewItem,
 } from '../interfaces/poe-ninja/poe-ninja-exchange-overview.interface';
 import { IPoeNinjaItemOverview } from '../interfaces/poe-ninja/poe-ninja-item-overview.interface';
+import { getBasePriceInfo, getBasePriceKey, getPlainBasePriceKey } from '../utils/base-price.utils';
 import {
   getExternalPriceFromNinjaCurrencyItem,
   getExternalPriceFromNinjaExchangeLine,
@@ -91,9 +92,9 @@ function getItemCategories() {
     'Vial',
     'Invitation',
     'Memory',
+    'BaseType',
     //'ForbiddenJewel', overlaps with UniqueJewel
     //'ClusterJewel',
-    //'BaseType',
     //'ValdoMap',
     //'IncursionTemple',
   ];
@@ -126,8 +127,20 @@ function getItemPrices(league: string) {
         ignoreRemovedCategory<IPoeNinjaItemOverview>(),
         map((response: AxiosResponse<IPoeNinjaItemOverview>) => {
           if (response.data) {
-            return response.data.lines.map((line) => {
-              return getExternalPriceFromNinjaItem(line, type, league);
+            const infoByLine =
+              type === 'BaseType' ? getBasePriceInfo(response.data.lines) : undefined;
+            return response.data.lines.flatMap((line) => {
+              const price = getExternalPriceFromNinjaItem(line, type, league);
+              if (!infoByLine) {
+                return [price];
+              }
+              const basePriceInfo = infoByLine.get(line);
+              const basePriceKey = basePriceInfo
+                ? basePriceInfo.exact.influence
+                  ? getBasePriceKey(line.name, line.levelRequired, basePriceInfo.exact.influence)
+                  : getPlainBasePriceKey(line.name, line.levelRequired)
+                : undefined;
+              return basePriceKey ? [{ ...price, basePriceKey, basePriceInfo }] : [];
             });
           } else {
             return []; // no prices found on ninja

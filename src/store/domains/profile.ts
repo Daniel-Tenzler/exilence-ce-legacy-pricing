@@ -18,6 +18,7 @@ import { IApiProfile } from '../../interfaces/api/api-profile.interface';
 import { IApiSnapshot } from '../../interfaces/api/api-snapshot.interface';
 import { IChartStashTabSnapshot } from '../../interfaces/chart-stash-tab-snapshot.interface';
 import { IConnectionChartSeries } from '../../interfaces/connection-chart-series.interface';
+import { IExternalPrice } from '../../interfaces/external-price.interface';
 import { IPricedItem } from '../../interfaces/priced-item.interface';
 import { IProfile } from '../../interfaces/profile.interface';
 import { ISnapshot } from '../../interfaces/snapshot.interface';
@@ -671,9 +672,15 @@ export class Profile {
       });
     }
 
+    const basePrices = new Map<string, IExternalPrice>();
+    for (const price of prices) {
+      if (price.basePriceKey) basePrices.set(price.basePriceKey, price);
+    }
+    const ordinaryPrices = prices.filter((price) => !price.basePriceKey);
+
     const pricedStashTabs = stashTabsWithItems.map((stashTabWithItems: IStashTabSnapshot) => {
       stashTabWithItems.pricedItems = stashTabWithItems.pricedItems.map((item: IPricedItem) => {
-        return pricingService.priceItem(item, prices);
+        return pricingService.priceItem(item, ordinaryPrices, basePrices);
       });
       return stashTabWithItems;
     });

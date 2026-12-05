@@ -1,3 +1,5 @@
+import { IBasePriceInfo } from './base-price-info.interface';
+
 export interface IExternalPrice {
   name: string;
   calculated?: number;
@@ -11,6 +13,8 @@ export interface IExternalPrice {
   elder?: boolean;
   shaper?: boolean;
   baseType?: string;
+  basePriceKey?: string;
+  basePriceInfo?: IBasePriceInfo;
   links?: number;
   quality?: number;
   ilvl?: number;

@@ -1,3 +1,4 @@
+import { IBasePriceInfo } from './base-price-info.interface';
 import { ICompactTab } from './stash.interface';
 
 export interface IPricedItem {
@@ -5,6 +6,10 @@ export interface IPricedItem {
   name: string;
   itemId: string;
   typeLine: string;
+  baseType?: string;
+  basePriceKey?: string;
+  basePriceRejection?: string;
+  basePriceInfo?: IBasePriceInfo;
   frameType: number;
   total: number;
   calculated: number;

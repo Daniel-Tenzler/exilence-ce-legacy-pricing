@@ -16,6 +16,7 @@ import { getRarity, parseTabNames } from '../../utils/item.utils';
 import { formatSparklineChartData, getRawPriceFromPricedItem } from '../../utils/price.utils';
 import { openCustomLink } from '../../utils/window.utils';
 import SparklineChart from '../sparkline-chart/SparklineChart';
+import BasePriceInfo from './BasePriceInfo';
 import useStyles from './Columns.styles';
 
 export function itemIcon(options: { accessor: string; header: string }): Column<object> {
@@ -52,6 +53,7 @@ export function itemName(
             value={value}
             frameType={data.row.original.frameType}
             poeNinjaUrl={data.row.original.detailsUrl}
+            item={data.row.original}
           />
         );
       },
@@ -266,9 +268,10 @@ type ItemNameCellProps = {
   value: string;
   frameType: number;
   poeNinjaUrl?: string;
+  item: React.ComponentProps<typeof BasePriceInfo>['item'];
 };
 
-const ItemNameCell = ({ value, frameType, poeNinjaUrl }: ItemNameCellProps) => {
+const ItemNameCell = ({ value, frameType, poeNinjaUrl, item }: ItemNameCellProps) => {
   const classes = useStyles();
   const rarityColor = rarityColors[getRarity(frameType)];
   const { t } = useTranslation();
@@ -285,17 +288,20 @@ const ItemNameCell = ({ value, frameType, poeNinjaUrl }: ItemNameCellProps) => {
           {value}
         </span>
       </Tooltip>
-      {poeNinjaUrl && (
-        <Tooltip title={t('label.open_on_ninja') || ''} placement="bottom">
-          <IconButton
-            size="small"
-            className={classes.inlineIcon}
-            onClick={() => openCustomLink(poeNinjaUrl)}
-          >
-            <TimelineIcon classes={{ root: classes.iconRoot }} />
-          </IconButton>
-        </Tooltip>
-      )}
+      <Box display="flex" alignItems="center" flexShrink={0}>
+        <BasePriceInfo item={item} className={classes.inlineIcon} />
+        {poeNinjaUrl && (
+          <Tooltip title={t('label.open_on_ninja') || ''} placement="bottom">
+            <IconButton
+              size="small"
+              className={classes.inlineIcon}
+              onClick={() => openCustomLink(poeNinjaUrl)}
+            >
+              <TimelineIcon classes={{ root: classes.iconRoot }} />
+            </IconButton>
+          </Tooltip>
+        )}
+      </Box>
     </Box>
   );
 };

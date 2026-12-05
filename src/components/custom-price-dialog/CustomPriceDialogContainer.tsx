@@ -18,6 +18,7 @@ const CustomPriceDialogContainer = () => {
         {
           calculated: price.calculated,
           customPrice: +form.price,
+          basePriceKey: price.basePriceKey,
           name: price.name,
           icon: price.icon,
           quality: price.quality,

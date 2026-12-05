@@ -164,17 +164,19 @@ export function dedupePrices(prices: IExternalPrice[]) {
   const indexByKey: { [key: string]: number } = {};
   const deduped: IExternalPrice[] = [];
   prices.forEach((p) => {
-    const key = [
-      p.name,
-      p.frameType ?? 0,
-      p.quality ?? 0,
-      p.links ?? 0,
-      p.level ?? 0,
-      p.corrupted ?? false,
-      p.variant ?? '',
-      p.tier ?? 0,
-      p.ilvl ?? 0,
-    ].join('|');
+    const key = p.basePriceKey
+      ? `base:${p.basePriceKey}`
+      : [
+          p.name,
+          p.frameType ?? 0,
+          p.quality ?? 0,
+          p.links ?? 0,
+          p.level ?? 0,
+          p.corrupted ?? false,
+          p.variant ?? '',
+          p.tier ?? 0,
+          p.ilvl ?? 0,
+        ].join('|');
     const existingIndex = indexByKey[key];
     if (existingIndex === undefined) {
       indexByKey[key] = deduped.length;
@@ -211,8 +213,12 @@ export function mapPriceToItem(item: IPricedItem, price: IExternalPrice, customP
 }
 
 export function findPrice<T extends IExternalPrice>(array: T[], priceToFind: T) {
+  if (priceToFind.basePriceKey) {
+    return array.find((x) => x.basePriceKey === priceToFind.basePriceKey);
+  }
   return array.find(
     (x) =>
+      !x.basePriceKey &&
       x.name === priceToFind.name &&
       x.quality === priceToFind.quality &&
       x.links === priceToFind.links &&
@@ -229,8 +235,12 @@ export function findPrice<T extends IExternalPrice>(array: T[], priceToFind: T) 
 }
 
 export function findPriceForItem(array: IExternalPrice[], priceToFind: IPricedItem) {
+  if (priceToFind.basePriceKey) {
+    return array.find((x) => x.basePriceKey === priceToFind.basePriceKey);
+  }
   return array.find(
     (x) =>
+      !x.basePriceKey &&
       x.name === priceToFind.name &&
       x.quality === priceToFind.quality &&
       x.links === priceToFind.links &&
@@ -249,6 +259,7 @@ export function findPriceForItem(array: IExternalPrice[], priceToFind: IPricedIt
 export function getRawPriceFromPricedItem(item: IPricedItem): IExternalPrice {
   return {
     calculated: item.calculated,
+    basePriceKey: item.basePriceKey,
     name: item.name,
     icon: item.icon,
     quality: item.quality,

@@ -7,9 +7,23 @@ export const pricingService = {
   priceItem,
 };
 
-function priceItem(item: IPricedItem, prices: IExternalPrice[]) {
+function priceItem(
+  item: IPricedItem,
+  prices: IExternalPrice[],
+  basePrices: ReadonlyMap<string, IExternalPrice>
+) {
   let price: IExternalPrice | undefined;
   item.total = 0;
+  if (item.basePriceKey) {
+    const basePrice = basePrices.get(item.basePriceKey);
+    if (basePrice) {
+      mapPriceToItem(item, basePrice, basePrice.customPrice);
+      item.total = item.stackSize * item.calculated;
+      item.basePriceInfo = basePrice.basePriceInfo;
+    }
+    if (basePrice || !item.basePriceKey.startsWith('plain:')) return item;
+    item.basePriceKey = undefined;
+  }
   if (item.name === 'Chaos Orb') {
     price = {
       max: 1,
