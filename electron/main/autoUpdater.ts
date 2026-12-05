@@ -1,12 +1,17 @@
 import { ipcMain, BrowserWindow } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import log from 'electron-log';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 
 import checkForMissingWindow from './utils';
 import { getLocalSettings } from './localSettings';
 let shouldNotify = true;
+const hasUpdateFeed = existsSync(join(process.resourcesPath, 'app-update.yml'));
 
 const checkForUpdates = () => {
+  if (!hasUpdateFeed) return;
+
   if (shouldNotify) {
     autoUpdater.checkForUpdatesAndNotify();
   } else {
@@ -20,6 +25,8 @@ type CreateAutoUpdaterType = {
 };
 
 const createAutoUpdater = ({ mainWindow, callbackUpdateAvailable }: CreateAutoUpdaterType) => {
+  if (!hasUpdateFeed) return;
+
   checkForMissingWindow({ category: 'autoUpdater', mainWindow });
 
   autoUpdater.channel = getLocalSettings().releaseChannel;
@@ -69,4 +76,4 @@ const createAutoUpdater = ({ mainWindow, callbackUpdateAvailable }: CreateAutoUp
   });
 };
 
-export { createAutoUpdater, checkForUpdates };
+export { createAutoUpdater, checkForUpdates, hasUpdateFeed };

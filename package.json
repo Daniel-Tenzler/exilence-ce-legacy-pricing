@@ -118,11 +118,7 @@
     "directories": {
       "buildResources": "src/assets/*"
     },
-    "publish": {
-      "provider": "github",
-      "repo": "exilence-ce",
-      "owner": "exilence-ce"
-    },
+    "publish": null,
     "win": {
       "icon": "build/icon.ico"
     },

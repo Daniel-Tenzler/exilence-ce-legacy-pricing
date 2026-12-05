@@ -1,5 +1,5 @@
 import { app, Tray, Menu, shell, BrowserWindow } from 'electron';
-import { checkForUpdates } from './autoUpdater';
+import { checkForUpdates, hasUpdateFeed } from './autoUpdater';
 import { destroyNetWorthOverlay } from './overlays/NetWorth/netWorthOverlay';
 import * as path from 'path';
 import { SYSTEMS } from '../enums';
@@ -28,6 +28,7 @@ const createTray = ({ mainWindow, updateAvailable, isQuittingCallback }: CreateT
     },
     {
       label: 'Check for Updates...',
+      visible: hasUpdateFeed,
       sublabel: updateAvailable ? 'Update available!' : 'No updates available',
       click: async () => {
         await checkForUpdates();
