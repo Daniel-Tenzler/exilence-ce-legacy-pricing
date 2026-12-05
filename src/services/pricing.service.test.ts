@@ -9,6 +9,7 @@ import { getClusterPriceKey } from '../utils/cluster-price.utils';
 import { addCurrencyConversions } from '../utils/commodity-price.utils';
 import { getFoulbornPriceKey } from '../utils/foulborn-price.utils';
 import { mapItemsToPricedItems, mergeItemStacks } from '../utils/item.utils';
+import { readManualPrices, saveManualPrice } from '../utils/manual-price.utils';
 import { dedupePrices, excludeLegacyMaps, findPrice, getExternalPriceFromNinjaExchangeLine } from '../utils/price.utils';
 import { auditSnapshot, formatUnpricedReport } from '../utils/pricing-audit.utils';
 import { getVisceraPriceKey } from '../utils/viscera-price.utils';
@@ -481,6 +482,67 @@ test('counts all unpriced categories and keeps the largest stacks with a fallbac
     groups: { ...audit.groups, 'no-match': { ...group, rows: group.rows.slice(0, 100) } },
   };
   expect(formatUnpricedReport(truncated, 'no-match')).toContain('Recorded stacks: 100 of 103');
+});
+
+test('applies a saved price only to the exact stash item in its league', () => {
+  const [rare, another] = mapItemsToPricedItems([
+    { ...regalia, id: 'manual-rare', fracturedMods: ['+45% to Fire Resistance'] },
+    { ...regalia, id: 'other-rare', fracturedMods: ['+20% to Cold Resistance'] },
+  ]);
+  const settings = { lowConfidencePricing: false, totalPriceThreshold: 100, priceThreshold: 0 };
+  const tabs = [{ stashTabId: 'tab', value: 0, pricedItems: [rare, another] }];
+  const run = (league: string) =>
+    auditSnapshot(tabs, [], settings, 'Standard', pricingService.priceItem, mergeItemStacks, {
+      league,
+      prices: readManualPrices(league),
+    });
+
+  const unpriced = run('Covens');
+  expect(unpriced.audit.groups['no-match'].rows).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ itemId: 'manual-rare', modifiers: ['Fractured: +45% to Fire Resistance'] }),
+      expect.objectContaining({ itemId: 'other-rare', modifiers: ['Fractured: +20% to Cold Resistance'] }),
+    ])
+  );
+  const copied = formatUnpricedReport(unpriced.audit, 'no-match');
+  expect(copied).toContain('Stash league: Covens | Price league: Standard');
+  expect(copied).toContain('Fractured: +45% to Fire Resistance');
+  expect(copied).not.toContain('manual-rare');
+
+  saveManualPrice('Covens', 'manual-rare', 70);
+  const priced = run('Covens');
+  expect(priced.audit).toMatchObject({ manualPriceLeague: 'Covens', manualValue: 70, higherConfidence: 0 });
+  expect(priced.pricedTabs[0].value).toBe(70);
+  expect(priced.pricedTabs[0].pricedItems[0]).toMatchObject({ itemId: 'manual-rare', manualUnitPrice: 70 });
+  expect(priced.pricedTabs[0].pricedItems[0]).not.toHaveProperty('priceCheckModifiers');
+  expect(priced.audit.groups['no-match'].rows).toHaveLength(1);
+  expect(run('Standard').audit.manualValue).toBe(0);
+  expect(unpriced.pricedTabs[0].value).toBe(0);
+
+  saveManualPrice('Covens', 'manual-rare', 85);
+  expect(run('Covens').audit.manualValue).toBe(85);
+  saveManualPrice('Covens', 'manual-rare');
+  expect(run('Covens').audit.manualValue).toBe(0);
+  expect(() => saveManualPrice('Covens', 'manual-rare', 0)).toThrow();
+});
+
+test('keeps the original market stack threshold and never merges it with a manual price', () => {
+  const items = mapItemsToPricedItems(
+    ['hand-priced', 'market-a', 'market-b'].map((id) => ({
+      ...regalia, id, name: '', typeLine: 'Chromatic Orb', frameType: 5, stackSize: 2,
+    }))
+  );
+  const result = auditSnapshot(
+    [{ stashTabId: 'tab', value: 0, pricedItems: items }],
+    [{ name: 'Chromatic Orb', count: 15, calculated: 2, icon: '' }],
+    { lowConfidencePricing: false, totalPriceThreshold: 5, priceThreshold: 0 },
+    'Standard',
+    pricingService.priceItem,
+    mergeItemStacks,
+    { league: 'Standard', prices: new Map([['hand-priced', 5]]) }
+  );
+  expect(result.pricedTabs[0].pricedItems.map((item) => item.total)).toEqual([10, 8]);
+  expect(result.audit).toMatchObject({ manualValue: 10, higherConfidence: 8 });
 });
 
 test('prices only the corresponding Foulborn modifier combination and link bracket', () => {

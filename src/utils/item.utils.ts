@@ -167,6 +167,8 @@ export function findItem<T extends IPricedItem>(array: T[], itemToFind: T) {
   return array.find(
     (x) =>
       x.name === itemToFind.name &&
+      ((!x.manualUnitPrice && !itemToFind.manualUnitPrice) ||
+        (x.itemId === itemToFind.itemId && x.manualUnitPrice === itemToFind.manualUnitPrice)) &&
       x.mapGeneration === itemToFind.mapGeneration &&
       x.templeRooms?.join('\n') === itemToFind.templeRooms?.join('\n') &&
       (x.basePriceKey === itemToFind.basePriceKey ||

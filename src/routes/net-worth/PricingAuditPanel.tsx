@@ -1,4 +1,5 @@
 import React from 'react';
+import { readManualPrices, saveManualPrice } from '../../utils/manual-price.utils';
 import {
   formatUnpricedReport,
   isUnpricedIssue,
@@ -8,6 +9,7 @@ import {
 } from '../../utils/pricing-audit.utils';
 
 const groups: [PricingIssue, string][] = [
+  ['manual', 'Manually priced items'],
   ['included', 'Low-confidence items included'],
   ['low-confidence', 'Excluded: low confidence'],
   ['threshold', 'Excluded: price threshold'],
@@ -34,10 +36,38 @@ type Props = {
 };
 
 export default function PricingAuditPanel({ audit, openLink, copyText }: Props) {
+  const [editor, setEditor] = React.useState<{
+    id: string;
+    league: string;
+    value: string;
+    saved: boolean;
+  }>();
+  const [message, setMessage] = React.useState('');
+  const [error, setError] = React.useState('');
   const [visibleRows, setVisibleRows] = React.useState<Partial<Record<PricingIssue, number>>>({});
   const [copyStatus, setCopyStatus] = React.useState<{ issue: PricingIssue; text: string }>();
+  const league = audit?.manualPriceLeague;
+  const manualValue = audit?.manualValue ?? 0;
+  const save = (row: PricingAuditRow, value?: number) => {
+    try {
+      if (!league || !row.itemId) return;
+      saveManualPrice(league, row.itemId, value);
+      setEditor(undefined);
+      setError('');
+      setMessage(
+        `${value === undefined ? 'Removed the manual price for' : 'Saved a manual price for'} ${row.name}. Take a new snapshot to update Net Worth.`
+      );
+    } catch {
+      setError(
+        value !== undefined && (!Number.isFinite(value) || value <= 0)
+          ? 'Enter a positive price in chaos per item.'
+          : 'Could not save the manual price locally.'
+      );
+    }
+  };
   const format = (chaos: number) => `${money.format(chaos)} c`;
   const renderRow = (row: PricingAuditRow, issue: PricingIssue) => {
+    const activeEditor = editor?.league === league && editor?.id === row.id ? editor : undefined;
     return <div
       key={row.id}
       style={{
@@ -55,6 +85,7 @@ export default function PricingAuditPanel({ audit, openLink, copyText }: Props) 
       </span>
       <span style={{ fontVariantNumeric: 'tabular-nums' }}>
         {row.value > 0 && <strong>{format(row.value)}</strong>}
+        {row.manualUnitPrice !== undefined && <> · {format(row.manualUnitPrice)} each</>}
         {row.exchangeVolume !== undefined
           ? <> · {Number(row.exchangeVolume.toPrecision(3)).toLocaleString()}c exchange volume</>
           : row.count !== undefined && <> · {row.count} observations</>}
@@ -74,7 +105,71 @@ export default function PricingAuditPanel({ audit, openLink, copyText }: Props) 
             </a>
           </>
         )}
+        {league && row.itemId && (issue === 'no-match' || issue === 'ambiguous' || issue === 'manual') && (
+          <button
+            type="button"
+            style={actionStyle}
+            aria-label={`${issue === 'manual' ? 'Edit price for' : 'Set price for'} ${row.name}`}
+            onClick={() => {
+              const stored = readManualPrices(league).get(row.itemId!);
+              setEditor({
+                id: row.id,
+                league,
+                value: stored?.toString() ?? '',
+                saved: stored !== undefined,
+              });
+              setError('');
+              setMessage('');
+            }}
+          >
+            {issue === 'manual' ? 'Edit price' : 'Set price'}
+          </button>
+        )}
       </span>
+      {league && activeEditor && (
+        <form
+          aria-label={`Manual price for ${row.name}`}
+          style={{ flexBasis: '100%', padding: 10, borderLeft: `2px solid ${accent}` }}
+          onSubmit={(event) => {
+            event.preventDefault();
+            save(row, Number(activeEditor.value));
+          }}
+        >
+          <div>
+            <strong>{row.baseType || row.name}</strong>
+            {row.ilvl ? ` · ilvl ${row.ilvl}` : ''}
+          </div>
+          <label>
+            Chaos per item{' '}
+            <input
+              type="number"
+              step="any"
+              min="0"
+              required
+              autoFocus
+              value={activeEditor.value}
+              onChange={(event) => {
+                setEditor({ ...activeEditor, value: event.target.value });
+                setError('');
+              }}
+              style={{ width: 100, padding: 4, color: 'inherit', background: 'rgba(255,255,255,.07)' }}
+            />
+          </label>
+          <button type="submit" style={actionStyle}>Save price</button>
+          {activeEditor.saved && <button type="button" style={actionStyle} onClick={() => save(row)}>Remove price</button>}
+          <button
+            type="button"
+            style={actionStyle}
+            onClick={() => {
+              setEditor(undefined);
+              setError('');
+            }}
+          >
+            Cancel
+          </button>
+          {error && <div role="alert">{error}</div>}
+        </form>
+      )}
     </div>;
   };
   if (!audit) {
@@ -93,12 +188,14 @@ export default function PricingAuditPanel({ audit, openLink, copyText }: Props) 
         <span>Higher-confidence + fixed/custom: <strong>{format(audit.higherConfidence)}</strong></span>
         <span>Low confidence included: <strong style={{ color: accent }}>{format(audit.includedLowConfidence)}</strong></span>
         <span>Low confidence excluded: <strong>{format(audit.excludedLowConfidence)}</strong></span>
-        <span>Combined included: <strong>{format(audit.higherConfidence + audit.includedLowConfidence)}</strong></span>
+        {audit.manualValue !== undefined && <span>Manually priced: <strong>{format(manualValue)}</strong></span>}
+        <span>Combined included: <strong>{format(audit.higherConfidence + audit.includedLowConfidence + manualValue)}</strong></span>
       </div>
       <div style={{ opacity: 0.8, fontSize: '0.85rem' }}>
         Low confidence includes approximate matches, thin card or essence exchange activity, and
         quotes with 10 or fewer poe.ninja observations. The history shows the combined included value.
       </div>
+      <div role="status">{message}</div>
       {groups.map(([key, title]) => {
         const group = audit.groups[key];
         if (!group?.stacks) return null;

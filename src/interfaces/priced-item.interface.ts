@@ -17,6 +17,7 @@ export interface IPricedItem {
   priceAmbiguous?: boolean;
   priceMatchLabel?: string;
   priceIsEstimate?: boolean;
+  manualUnitPrice?: number;
   priceCheckModifiers?: string[];
   mapGeneration?: number;
   templeRooms?: string[];

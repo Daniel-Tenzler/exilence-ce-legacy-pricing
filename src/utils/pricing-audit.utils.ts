@@ -7,6 +7,7 @@ import { matchSpecialMapPrices } from './map-price.utils';
 import { matchUniquePrices } from './unique-price.utils';
 
 export type PricingIssue =
+  | 'manual'
   | 'included'
   | 'low-confidence'
   | 'threshold'
@@ -24,10 +25,12 @@ export interface PricingAuditRow {
   exchangeVolume?: number;
   detailsUrl?: string;
   category?: string;
+  itemId?: string;
   baseType?: string;
   ilvl?: number;
   modifiers?: string[];
   itemDetails?: string[];
+  manualUnitPrice?: number;
 }
 
 export interface PricingAuditCategory {
@@ -39,6 +42,8 @@ export interface PricingAudit {
   higherConfidence: number;
   includedLowConfidence: number;
   excludedLowConfidence: number;
+  manualValue?: number;
+  manualPriceLeague?: string;
   groups: Record<
     PricingIssue,
     { stacks: number; rows: PricingAuditRow[]; categories?: Record<string, PricingAuditCategory> }
@@ -83,7 +88,7 @@ export function formatUnpricedReport(audit: PricingAudit, issue: 'ambiguous' | '
   const reason = issue === 'ambiguous' ? 'Multiple matches' : 'No usable match';
   const lines = [
     `Unpriced items — ${reason}`,
-    `Price league: ${audit.league}`,
+    `Stash league: ${audit.manualPriceLeague || audit.league} | Price league: ${audit.league}`,
     rows.length === stacks ? `Stacks: ${stacks}` : `Recorded stacks: ${rows.length} of ${stacks}`,
     '',
   ];
@@ -119,12 +124,15 @@ export function auditSnapshot(
     items: IPricedItem[],
     onMerge?: (stack: IPricedItem, member: IPricedItem) => void
   ) => IPricedItem[],
+  manual?: { league: string; prices: ReadonlyMap<string, number> }
 ) {
   const audit: PricingAudit = {
     higherConfidence: 0,
     includedLowConfidence: 0,
     excludedLowConfidence: 0,
+    manualPriceLeague: manual?.league,
     groups: {
+      manual: { stacks: 0, rows: [] },
       included: { stacks: 0, rows: [] },
       'low-confidence': { stacks: 0, rows: [] },
       threshold: { stacks: 0, rows: [] },
@@ -202,7 +210,8 @@ export function auditSnapshot(
       listingCount: item.priceListingCount,
       exchangeVolume: item.priceObservationCount === undefined ? undefined : item.exchangeVolume,
       detailsUrl: item.detailsUrl,
-      ...(category && {
+      ...((category || issue === 'manual') && {
+        itemId: item.itemId || undefined,
         baseType: item.baseType || item.typeLine,
         ilvl: item.ilvl,
         modifiers: item.priceCheckModifiers,
@@ -218,18 +227,33 @@ export function auditSnapshot(
               item.variant ? `Variant: ${item.variant}` : '',
             ].filter(Boolean)
           : undefined,
+        manualUnitPrice: item.manualUnitPrice,
       }),
     });
   }
 
+  let manualValue = 0;
   const pricedTabs = tabs.map((tab) => {
     const included: IPricedItem[] = [];
+    const marketItems: IPricedItem[] = [];
+    for (const item of tab.pricedItems) {
+      const manualUnitPrice = manual?.prices.get(item.itemId);
+      const total = (manualUnitPrice ?? 0) * item.stackSize;
+      if (manualUnitPrice !== undefined && Number.isFinite(total) && total > 0) {
+        const priced = { ...item, calculated: manualUnitPrice, total, manualUnitPrice };
+        included.push(priced);
+        manualValue += total;
+        record('manual', priced, tab);
+      } else {
+        marketItems.push(item);
+      }
+    }
 
     // Keep the existing per-tab threshold behavior for market quotes, while retaining
     // the original item identities for rows that need a manual price.
     const members = new Map<string, IPricedItem[]>();
-    const itemsByUuid = new Map(tab.pricedItems.map((item) => [item.uuid, item]));
-    const stacks = mergeItemStacks(tab.pricedItems, (stack, member) => {
+    const itemsByUuid = new Map(marketItems.map((item) => [item.uuid, item]));
+    const stacks = mergeItemStacks(marketItems, (stack, member) => {
       const merged = members.get(stack.uuid) ?? [itemsByUuid.get(stack.uuid)!];
       merged.push(member);
       members.set(stack.uuid, merged);
@@ -303,9 +327,9 @@ export function auditSnapshot(
         ? b.quantity - a.quantity || a.name.localeCompare(b.name)
         : b.value - a.value || a.name.localeCompare(b.name)
     );
-    if (!isUnpricedIssue(issue)) {
+    if (issue !== 'manual' && !isUnpricedIssue(issue)) {
       group.rows = group.rows.slice(0, 100);
     }
   }
-  return { pricedTabs, audit };
+  return { pricedTabs, audit: { ...audit, manualValue } };
 }

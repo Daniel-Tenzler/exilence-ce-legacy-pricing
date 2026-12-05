@@ -27,6 +27,7 @@ import { IStashTabSnapshot } from '../../interfaces/stash-tab-snapshot.interface
 import { IStashTab } from '../../interfaces/stash.interface';
 import { pricingService } from '../../services/pricing.service';
 import { mapItemsToPricedItems, mergeItemStacks } from '../../utils/item.utils';
+import { readManualPrices } from '../../utils/manual-price.utils';
 import { excludeInvalidItems, excludeLegacyMaps, findPrice } from '../../utils/price.utils';
 import { mapProfileToApiProfile } from '../../utils/profile.utils';
 import { auditSnapshot, PricingAudit } from '../../utils/pricing-audit.utils';
@@ -663,7 +664,8 @@ export class Profile {
       rootStore.settingStore,
       activePriceLeague!.id,
       pricingService.priceItem,
-      mergeItemStacks
+      mergeItemStacks,
+      { league: this.activeLeagueId, prices: readManualPrices(this.activeLeagueId) }
     );
     return this.priceItemsForStashTabsSuccess(pricedTabs, audit);
   }
