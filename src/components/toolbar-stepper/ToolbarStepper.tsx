@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Tour from 'reactour';
-import { Button, useTheme } from '@mui/material';
+import { Box, useTheme } from '@mui/material';
 
 import { IStepDescriptor } from '../../interfaces/step-descriptor.interface';
 import { getToolbarSteps } from '../../utils/stepper.utils';
@@ -54,9 +54,22 @@ const ToolbarStepper = ({ isOpen, handleClose }: ToolbarStepperProps) => {
       getCurrentStep={(currentStep) => setStep(currentStep)}
       startAt={0}
       lastStepNextButton={
-        <Button color="primary" variant="contained">
+        <Box
+          component="span"
+          sx={{
+            display: 'inline-block',
+            typography: 'button',
+            bgcolor: 'primary.main',
+            color: 'primary.contrastText',
+            borderRadius: 1,
+            boxShadow: 2,
+            px: 2,
+            py: 0.75,
+            'button:hover &, button:focus-visible &': { bgcolor: 'primary.dark' },
+          }}
+        >
           {t('action.lets_begin')}
-        </Button>
+        </Box>
       }
       disableInteraction
     />
