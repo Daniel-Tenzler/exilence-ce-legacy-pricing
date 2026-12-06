@@ -1,8 +1,11 @@
+import RestartAltIcon from '@mui/icons-material/RestartAlt';
+import ZoomInIcon from '@mui/icons-material/ZoomIn';
 import { Box, Button, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import { LineChart, LineSeriesOption } from 'echarts/charts';
 import {
   AriaComponent,
+  BrushComponent,
   GridComponent,
   LegendScrollComponent,
   ToolboxComponent,
@@ -18,6 +21,7 @@ import { IGroupChartSeries } from '../../interfaces/group-chart-series.interface
 
 use([
   AriaComponent,
+  BrushComponent,
   GridComponent,
   LegendScrollComponent,
   LineChart,
@@ -34,6 +38,8 @@ type SnapshotHistoryChartProps = {
   divineRate?: number;
 };
 
+const timeZoomId = 'snapshot-time-zoom';
+
 const SnapshotHistoryChart = ({
   height,
   playerData,
@@ -45,6 +51,7 @@ const SnapshotHistoryChart = ({
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<EChartsType | null>(null);
+  const [zoomEnabled, setZoomEnabled] = useState(true);
   const [zoomed, setZoomed] = useState(false);
   const source = useMemo(
     () => groupData?.flatMap(({ connections }) => connections) ?? playerData ?? [],
@@ -60,9 +67,17 @@ const SnapshotHistoryChart = ({
     const chart = init(element, theme.palette.mode, { renderer: 'svg' });
     chartRef.current = chart;
     setZoomed(false);
-    chart.on('datazoom', (event) => {
-      const { batch } = event as { batch?: { start?: number; end?: number }[] };
-      setZoomed(batch?.some(({ start, end }) => start !== 0 || end !== 100) ?? true);
+    chart.on('brushEnd', (event) => {
+      const { areas } = event as { areas: { coordRange?: [number, number] }[] };
+      const range = areas[0]?.coordRange;
+      if (!range) return;
+
+      const [startValue, endValue] = range;
+      chart.dispatchAction({ type: 'brush', areas: [] });
+      if (startValue >= endValue) return;
+
+      chart.dispatchAction({ type: 'dataZoom', dataZoomId: timeZoomId, startValue, endValue });
+      setZoomed(true);
     });
 
     const observer = new ResizeObserver(() => chart.resize());
@@ -136,7 +151,7 @@ const SnapshotHistoryChart = ({
         backgroundColor: background.default,
         textStyle: { fontFamily: theme.typography.fontFamily },
         aria: { enabled: true, label: { general: { withoutTitle: `${title} (${unit}). ` } } },
-        grid: { top: 28, left: 12, right: 12, bottom: showIndividualTabs ? 42 : 10 },
+        grid: { top: 34, left: 12, right: 12, bottom: showIndividualTabs ? 42 : 10 },
         xAxis: {
           type: 'time',
           axisLabel: { ...axisLabel, formatter: { month: '{MMM} {yyyy}', day: '{MMM} {d}' } },
@@ -165,24 +180,40 @@ const SnapshotHistoryChart = ({
           textStyle: { color: text.primary },
           pageTextStyle: { color: text.secondary },
         },
-        toolbox: {
-          top: 2,
-          right: 12,
-          feature: { dataZoom: { xAxisIndex: 0, yAxisIndex: 'none' } },
+        dataZoom: { id: timeZoomId, type: 'select', xAxisIndex: 0 },
+        // The toolbox registers selection zoom, but the buttons are rendered below.
+        toolbox: { show: false },
+        brush: {
+          xAxisIndex: 0,
+          transformable: false,
+          inBrush: {},
+          outOfBrush: {},
+          brushStyle: {
+            color: alpha(theme.palette.primary.light, 0.18),
+            borderColor: alpha(theme.palette.primary.light, 0.7),
+          },
         },
         series,
       },
       { replaceMerge: ['series'] }
     );
-    chart.dispatchAction({
-      type: 'takeGlobalCursor',
-      key: 'dataZoomSelect',
-      dataZoomSelectActive: true,
-    });
   }, [divineRate, hasData, showIndividualTabs, source, theme, title]);
 
+  useEffect(() => {
+    chartRef.current?.dispatchAction({
+      type: 'takeGlobalCursor',
+      key: 'brush',
+      brushOption: { brushType: zoomEnabled ? 'lineX' : false },
+    });
+  }, [hasData, theme.palette.mode, zoomEnabled]);
+
   const resetZoom = () => {
-    chartRef.current?.dispatchAction({ type: 'dataZoom', start: 0, end: 100 }, { silent: true });
+    chartRef.current?.dispatchAction({
+      type: 'dataZoom',
+      dataZoomId: timeZoomId,
+      start: 0,
+      end: 100,
+    });
     setZoomed(false);
   };
 
@@ -197,15 +228,30 @@ const SnapshotHistoryChart = ({
           </Typography>
         </Box>
       )}
-      {hasData && zoomed && (
-        <Button
-          size="small"
-          onClick={resetZoom}
-          aria-label={`${t('action.reset_zoom')}: ${title}`}
-          sx={{ position: 'absolute', top: 0, left: 1, color: 'text.primary' }}
-        >
-          {t('action.reset_zoom')}
-        </Button>
+      {hasData && (
+        <Box display="flex" gap={1} position="absolute" top={0} right={12}>
+          <Button
+            size="small"
+            color={zoomEnabled ? 'primary' : 'inherit'}
+            variant={zoomEnabled ? 'contained' : 'text'}
+            startIcon={<ZoomInIcon />}
+            aria-pressed={zoomEnabled}
+            aria-label={`${t('action.zoom')}: ${title}`}
+            onClick={() => setZoomEnabled((enabled) => !enabled)}
+          >
+            {t('action.zoom')}
+          </Button>
+          <Button
+            size="small"
+            color="inherit"
+            disabled={!zoomed}
+            startIcon={<RestartAltIcon />}
+            aria-label={`${t('action.reset_zoom')}: ${title}`}
+            onClick={resetZoom}
+          >
+            {t('action.reset_zoom')}
+          </Button>
+        </Box>
       )}
     </Box>
   );
