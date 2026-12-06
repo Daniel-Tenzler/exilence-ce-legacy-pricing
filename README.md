@@ -86,6 +86,7 @@ The original Exilence CE project’s [Discord](https://discord.gg/2T3WXBgjaM) an
 
 - [Exilence CE Legacy](https://github.com/exilence-ce/exilence-ce-legacy), formerly Exilence Next, by the Exilence CE team. Thanks to CojL, Umocrajen, Ailuro, and the other upstream contributors. See the [original credits](https://github.com/exilence-ce/exilence-ce-legacy/blob/master/CREDITS.md).
 - [poe.ninja](https://poe.ninja) for the market data used to calculate item values.
+- [Apache ECharts](https://echarts.apache.org/) for the history charts, licensed under [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0).
 
 ## License
 

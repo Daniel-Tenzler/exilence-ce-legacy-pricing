@@ -23,7 +23,6 @@ import DrawerWrapperContainer from './components/drawer-wrapper/DrawerWrapperCon
 import ErrorBoundaryFallback from './components/error-boundary-fallback/ErrorBoundaryFallback';
 import GlobalStyles from './components/global-styles/GlobalStyles';
 import HeaderContainer from './components/header/HeaderContainer';
-import HighchartsTheme from './components/highcharts-theme/HighchartsTheme';
 import Notifier from './components/notifier/Notifier';
 import ReactionContainer from './components/reaction-container/ReactionContainer';
 import ToastWrapper from './components/toast-wrapper/ToastWrapper';
@@ -93,7 +92,6 @@ const App = ({ error }: Props) => {
         <Suspense fallback={null}>
           <Router>
             <div className={classes.app}>
-              <HighchartsTheme />
               <CssBaseline />
               <GlobalStyles />
               <ToastWrapper />

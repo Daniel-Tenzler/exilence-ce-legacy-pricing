@@ -1,11 +1,30 @@
-import React from 'react';
-import { useTheme } from '@mui/material/styles';
-import HC from 'highcharts/esm/highcharts.js';
-
-import { primaryDarker } from '../../assets/themes/exilence-theme';
+import { Box, Button, Typography } from '@mui/material';
+import { alpha, useTheme } from '@mui/material/styles';
+import { LineChart, LineSeriesOption } from 'echarts/charts';
+import {
+  AriaComponent,
+  GridComponent,
+  LegendScrollComponent,
+  ToolboxComponent,
+  TooltipComponent,
+} from 'echarts/components';
+import { EChartsType, init, use } from 'echarts/core';
+import { SVGRenderer } from 'echarts/renderers';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { chartColors } from '../../assets/themes/exilence-theme';
 import { IConnectionChartSeries } from '../../interfaces/connection-chart-series.interface';
 import { IGroupChartSeries } from '../../interfaces/group-chart-series.interface';
-import Highcharts from './../highcharts-base/HighchartsBase';
+
+use([
+  AriaComponent,
+  GridComponent,
+  LegendScrollComponent,
+  LineChart,
+  SVGRenderer,
+  ToolboxComponent,
+  TooltipComponent,
+]);
 
 type SnapshotHistoryChartProps = {
   height: number;
@@ -13,12 +32,6 @@ type SnapshotHistoryChartProps = {
   groupData?: IGroupChartSeries[];
   showIndividualTabs?: boolean;
   divineRate?: number;
-};
-
-type ChartSeries = {
-  type: string;
-  name: string;
-  data: number[][];
 };
 
 const SnapshotHistoryChart = ({
@@ -29,136 +42,172 @@ const SnapshotHistoryChart = ({
   divineRate,
 }: SnapshotHistoryChartProps) => {
   const theme = useTheme();
+  const { t } = useTranslation();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<EChartsType | null>(null);
+  const [zoomed, setZoomed] = useState(false);
+  const source = useMemo(
+    () => groupData?.flatMap(({ connections }) => connections) ?? playerData ?? [],
+    [groupData, playerData]
+  );
+  const hasData = source.some(({ series }) => series.length > 0);
+  const title = t(showIndividualTabs ? 'label.tab_chart' : 'label.net_worth_chart');
 
-  let seriesData: ChartSeries[] = playerData
-    ? playerData.map((pd) => {
-        return {
-          type: showIndividualTabs ? 'spline' : 'area',
-          name: pd.seriesName,
-          data: pd.series,
-        };
-      })
-    : [
-        {
-          type: showIndividualTabs ? 'spline' : 'area',
-          name: 'No data',
-          data: [],
-        },
-      ];
+  useEffect(() => {
+    const element = containerRef.current;
+    if (!element || !hasData) return;
 
-  if (groupData) {
-    const data: ChartSeries[] = [];
-
-    groupData.map((gd) => {
-      gd.connections.map((player) => {
-        const playerData = {
-          type: showIndividualTabs ? 'spline' : 'area',
-          name: player.seriesName,
-          data: player.series,
-        };
-        data.push(playerData);
-      });
+    const chart = init(element, theme.palette.mode, { renderer: 'svg' });
+    chartRef.current = chart;
+    setZoomed(false);
+    chart.on('datazoom', (event) => {
+      const { batch } = event as { batch?: { start?: number; end?: number }[] };
+      setZoomed(batch?.some(({ start, end }) => start !== 0 || end !== 100) ?? true);
     });
 
-    seriesData = data;
-  }
+    const observer = new ResizeObserver(() => chart.resize());
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      chart.dispose();
+      chartRef.current = null;
+    };
+  }, [hasData, theme.palette.mode]);
 
-  const unit = divineRate ? 'd' : 'c';
-  const options = {
-    chart: {
-      height,
-      allowMutatingData: false,
-      zoomType: 'x',
-      resetZoomButton: {
-        position: {
-          align: 'left',
-          verticalAlign: 'top',
-          x: 15,
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+
+    const originalNames = new Set(source.map(({ seriesName }) => seriesName));
+    const legendNames = new Set<string>();
+    const series = source.map(({ seriesName, series }, index): LineSeriesOption => {
+      // ECharts toggles entries by name; stash tabs can share a name.
+      let name = seriesName;
+      if (legendNames.has(name)) {
+        let suffix = 2;
+        do {
+          name = `${seriesName} (${suffix++})`;
+        } while (originalNames.has(name) || legendNames.has(name));
+      }
+      legendNames.add(name);
+
+      const color = chartColors[index % chartColors.length];
+      return {
+        type: 'line',
+        name,
+        data: series.map(([timestamp, chaos]) => [
+          timestamp,
+          chaos == null ? null : chaos / (divineRate || 1),
+        ]),
+        smooth: showIndividualTabs ? 0.3 : false,
+        symbol: 'circle',
+        symbolSize: 3,
+        lineStyle: { width: showIndividualTabs ? 1 : 2 },
+        itemStyle: { color },
+        areaStyle: showIndividualTabs
+          ? undefined
+          : {
+              opacity: 1,
+              color: {
+                type: 'linear',
+                x: 0,
+                y: 0,
+                x2: 0,
+                y2: 1,
+                colorStops: [
+                  { offset: 0, color: alpha(color, 0.25) },
+                  { offset: 1, color: alpha(color, 0) },
+                ],
+              },
+            },
+      };
+    });
+
+    const { background, secondary, text, divider } = theme.palette;
+    const unit = divineRate ? 'd' : 'c';
+    const axisLabel = { color: text.secondary, hideOverlap: true };
+    const formatter = new Intl.NumberFormat(undefined, {
+      minimumFractionDigits: divineRate ? 2 : 0,
+      maximumFractionDigits: 2,
+    });
+    chart.setOption(
+      {
+        animation: false,
+        backgroundColor: background.default,
+        textStyle: { fontFamily: theme.typography.fontFamily },
+        aria: { enabled: true, label: { general: { withoutTitle: `${title} (${unit}). ` } } },
+        grid: { top: 28, left: 12, right: 12, bottom: showIndividualTabs ? 42 : 10 },
+        xAxis: {
+          type: 'time',
+          axisLabel: { ...axisLabel, formatter: { month: '{MMM} {yyyy}', day: '{MMM} {d}' } },
         },
+        yAxis: {
+          type: 'value',
+          scale: true,
+          axisLabel: { ...axisLabel, formatter: `{value} ${unit}` },
+          splitLine: { lineStyle: { color: secondary.light } },
+        },
+        tooltip: {
+          trigger: 'axis',
+          confine: true,
+          backgroundColor: background.paper,
+          borderColor: divider,
+          textStyle: { color: text.primary },
+          valueFormatter: (value: unknown) =>
+            typeof value === 'number' && Number.isFinite(value)
+              ? `${formatter.format(value)} ${unit}`
+              : '—',
+        },
+        legend: {
+          type: 'scroll',
+          show: Boolean(showIndividualTabs),
+          bottom: 4,
+          textStyle: { color: text.primary },
+          pageTextStyle: { color: text.secondary },
+        },
+        toolbox: {
+          top: 2,
+          right: 12,
+          feature: { dataZoom: { xAxisIndex: 0, yAxisIndex: 'none' } },
+        },
+        series,
       },
-    },
-    title: {
-      text: '',
-    },
-    xAxis: {
-      type: 'datetime',
-    },
-    yAxis: {
-      labels: {
-        formatter(this: HC.AxisLabelsFormatterContextObject) {
-          return `${this.axis.defaultLabelFormatter.call(this)} ${unit}`;
-        },
-      },
-    },
-    tooltip: {
-      valueSuffix: ` ${unit}`,
-      valueDecimals: divineRate ? 2 : -1,
-    },
-    legend: {
-      enabled: showIndividualTabs ? true : false,
-    },
-    plotOptions: {
-      area: {
-        fillColor: {
-          linearGradient: {
-            x1: 0,
-            y1: 0,
-            x2: 0,
-            y2: 1,
-          },
-          stops: showIndividualTabs
-            ? []
-            : [
-                [0, HC.color(theme.palette.primary.main).setOpacity(0.25).get('rgba')],
-                [1, HC.color(primaryDarker).setOpacity(0).get('rgba')],
-              ],
-        },
-        marker: {
-          radius: 1,
-        },
-        lineWidth: 2,
-        states: {
-          hover: {
-            lineWidth: 2,
-          },
-        },
-        threshold: null,
-      },
-      spline: {
-        marker: {
-          radius: 1,
-        },
-        lineWidth: 1,
-        states: {
-          hover: {
-            lineWidth: 1,
-          },
-        },
-        threshold: null,
-      },
-    },
-    series: divineRate
-      ? seriesData.map((series) => ({
-          ...series,
-          data: series.data.map(([timestamp, chaos]) => [
-            timestamp,
-            chaos == null ? chaos : chaos / divineRate,
-          ]),
-        }))
-      : seriesData,
+      { replaceMerge: ['series'] }
+    );
+    chart.dispatchAction({
+      type: 'takeGlobalCursor',
+      key: 'dataZoomSelect',
+      dataZoomSelectActive: true,
+    });
+  }, [divineRate, hasData, showIndividualTabs, source, theme, title]);
+
+  const resetZoom = () => {
+    chartRef.current?.dispatchAction({ type: 'dataZoom', start: 0, end: 100 }, { silent: true });
+    setZoomed(false);
   };
 
   return (
-    <Highcharts
-      colors={undefined} //showIndividualTabs ? stashTabColors : undefined
-      options={options}
-      containerProps={{
-        style: {
-          width: '100%',
-          borderRadius: theme.spacing(0.5),
-        },
-      }}
-    />
+    <Box position="relative" width="100%" height={height} borderRadius={0.5} overflow="hidden">
+      {hasData ? (
+        <Box key="chart" ref={containerRef} width="100%" height="100%" role="img" />
+      ) : (
+        <Box key="empty" display="grid" height="100%" sx={{ placeItems: 'center' }}>
+          <Typography variant="body2" color="text.secondary">
+            {t('label.no_snapshots_title')}
+          </Typography>
+        </Box>
+      )}
+      {hasData && zoomed && (
+        <Button
+          size="small"
+          onClick={resetZoom}
+          aria-label={`${t('action.reset_zoom')}: ${title}`}
+          sx={{ position: 'absolute', top: 0, left: 1, color: 'text.primary' }}
+        >
+          {t('action.reset_zoom')}
+        </Button>
+      )}
+    </Box>
   );
 };
 
