@@ -23,7 +23,7 @@ const createTray = ({ mainWindow, updateAvailable, isQuittingCallback }: CreateT
 
   const contextMenu = Menu.buildFromTemplate([
     {
-      label: 'Show Exilence CE',
+      label: `Show ${app.getName()}`,
       click: () => mainWindow.show(),
     },
     {
@@ -61,7 +61,7 @@ const createTray = ({ mainWindow, updateAvailable, isQuittingCallback }: CreateT
     },
   ]);
 
-  tray.setToolTip('Exilence CE');
+  tray.setToolTip(app.getName());
   tray.on('click', () => mainWindow.show());
   tray.setIgnoreDoubleClickEvents(true);
   tray.setContextMenu(contextMenu);

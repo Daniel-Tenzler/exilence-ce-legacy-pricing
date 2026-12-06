@@ -20,7 +20,9 @@ The app is a successor to our old application named Exilence, previously known a
 
 ## Download
 
-Download the latest release at https://github.com/exilence-ce/exilence-ce/releases/latest
+See the [Exilence CE Pricing releases](https://github.com/Daniel-Tenzler/exilence-ce-legacy-pricing/releases).
+
+The pricing fork uses its own install location and settings. The legacy Path of Exile login service still sends `exilence://` links to one app per desktop. If the original Exilence already handles those links, use Windows Sandbox or a separate virtual machine to sign in to the pricing fork.
 
 ## Platform
 
@@ -40,14 +42,14 @@ Before submitting a PR, please see our [contributing guidelines](https://github.
 ---
 **Prerequisite for building LINUX**
 
-You will need to manually set protocol handling. Follow steps below:
+Set up the protocol handler in an environment where the original Exilence is not installed:
 
-1. Create `~/.local/share/applications/ExilenceCE.desktop` with:
+1. Create `~/.local/share/applications/io.github.danieltenzler.exilence-ce-legacy-pricing.desktop` with:
 
 ```bash
 [Desktop Entry]
-Name=Exilence CE
-Exec=<ABSOLUTE PATH TO ExilenceCE>/ExilenceCEApp/dist/<Exilence-CE-X.Y.Z.AppImage> %u
+Name=Exilence CE Pricing
+Exec="/absolute/path/to/Exilence-CE-Pricing-X.Y.Z.AppImage" %u
 Icon=<ABSOLUTE PATH TO ExilenceCE>/ExilenceCEApp/public/icon.ico
 Terminal=false
 Type=Application
@@ -57,6 +59,7 @@ MimeType=x-scheme-handler/exilence;
 2. Run:
 - `update-mime-database ~/.local/share/mime`
 - `update-desktop-database ~/.local/share/applications`
+- `xdg-mime default io.github.danieltenzler.exilence-ce-legacy-pricing.desktop x-scheme-handler/exilence`
 ---
 
 Run the following to get started with the client:

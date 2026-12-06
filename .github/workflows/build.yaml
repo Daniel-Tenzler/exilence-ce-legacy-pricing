@@ -7,23 +7,27 @@ jobs:
   upload-release:
     runs-on: ubuntu-latest
     needs: [build-win, build-linux]
+    permissions:
+      contents: write
     steps:
-    - uses: actions/checkout@v1
     - name: download artifacts
       uses: actions/download-artifact@v4
       with:
         merge-multiple: true
     - name: Release
-      uses: softprops/action-gh-release@v1
+      uses: softprops/action-gh-release@v2
       with:
+        draft: ${{ contains(github.ref_name, '-beta.') }}
+        prerelease: ${{ contains(github.ref_name, '-') }}
+        fail_on_unmatched_files: true
         files: |
           Exilence*.exe
           Exilence*.AppImage
   build-win:
     runs-on: windows-latest
     steps:
-    - uses: actions/checkout@v3
-    - uses: actions/setup-node@v3
+    - uses: actions/checkout@v6
+    - uses: actions/setup-node@v6
       with:
         node-version-file: .nvmrc
         cache: 'npm'
@@ -33,6 +37,7 @@ jobs:
       with:
         name: exilence-ce-win
         path: dist/Exilence*.exe
+        if-no-files-found: error
   # build-mac:
   #   runs-on: macos-latest
   #   steps:
@@ -51,8 +56,8 @@ jobs:
   build-linux:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v3
-    - uses: actions/setup-node@v3
+    - uses: actions/checkout@v6
+    - uses: actions/setup-node@v6
       with:
         node-version-file: .nvmrc
         cache: 'npm'
@@ -62,3 +67,4 @@ jobs:
       with:
         name: exilence-ce-linux
         path: dist/Exilence*.AppImage
+        if-no-files-found: error

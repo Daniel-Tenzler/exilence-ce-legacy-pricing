@@ -1,4 +1,4 @@
-import { app, BrowserWindow, screen, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, screen, ipcMain, shell } from 'electron';
 import * as path from 'path';
 import * as isDev from 'electron-is-dev';
 import * as sentry from '@sentry/electron/main';
@@ -49,6 +49,9 @@ if (!isDev) {
  * Initial Declarations
  */
 const gotTheLock = app.requestSingleInstanceLock();
+if (process.platform === SYSTEMS.WINDOWS) {
+  app.setAppUserModelId('io.github.danieltenzler.exilence-ce-legacy-pricing');
+}
 let isQuitting: boolean;
 let updateAvailable: boolean;
 let deeplinkingUrl: any;
@@ -129,6 +132,45 @@ function createWindow() {
    * Session handlers
    */
   createSession();
+  ipcMain.handle('open-oauth-page', async (event, url: string) => {
+    const mainWindow = browserWindows[MAIN_BROWSER_WINDOW];
+    if (event.sender !== mainWindow.webContents) return;
+
+    const authUrl = new URL(url);
+    if (
+      authUrl.origin !== 'https://www.pathofexile.com' ||
+      authUrl.pathname !== '/oauth/authorize'
+    ) {
+      throw new Error('Invalid Path of Exile authorization URL');
+    }
+
+    const protocol = 'exilence';
+    const development = isDev && process.platform !== SYSTEMS.MACOS;
+    const handlerPath = development ? process.execPath : undefined;
+    const handlerArgs = development ? [path.resolve(process.argv[1])] : undefined;
+    if (!app.isDefaultProtocolClient(protocol, handlerPath, handlerArgs)) {
+      // The legacy OAuth backend sends the same scheme to both apps.
+      if (app.getApplicationNameForProtocol(`${protocol}://`)) {
+        await dialog.showMessageBox(mainWindow, {
+          type: 'warning',
+          message: 'Another application handles Exilence sign-in on this system.',
+          detail:
+            'To sign in to Exilence CE Pricing, use a separate environment where the original Exilence is not installed.',
+        });
+        return;
+      }
+
+      if (!app.setAsDefaultProtocolClient(protocol, handlerPath, handlerArgs)) {
+        await dialog.showMessageBox(mainWindow, {
+          type: 'warning',
+          message: 'Exilence CE Pricing could not register its sign-in callback.',
+        });
+        return;
+      }
+    }
+
+    await shell.openExternal(authUrl.href);
+  });
 
   /**
    * Generic overlay helper functions
@@ -212,12 +254,6 @@ function createWindow() {
       browserWindows[MAIN_BROWSER_WINDOW].show();
     });
   }
-}
-
-if (isDev && process.platform !== SYSTEMS.MACOS) {
-  app.setAsDefaultProtocolClient('exilence', process.execPath, [path.resolve(process.argv[1])]);
-} else {
-  app.setAsDefaultProtocolClient('exilence');
 }
 
 /**

@@ -1,6 +1,7 @@
 {
-  "name": "exilence-ce-app",
-  "version": "1.2.11",
+  "name": "exilence-ce-legacy-pricing",
+  "version": "1.3.1-beta.1",
+  "desktopName": "io.github.danieltenzler.exilence-ce-legacy-pricing.desktop",
   "private": true,
   "dependencies": {
     "@emotion/react": "^11.4.1",
@@ -115,8 +116,8 @@
   },
   "build": {
     "extends": null,
-    "productName": "Exilence CE",
-    "appId": "com.exilence.exilence-ce-app",
+    "productName": "Exilence CE Pricing",
+    "appId": "io.github.danieltenzler.exilence-ce-legacy-pricing",
     "directories": {
       "buildResources": "src/assets/*"
     },
@@ -130,19 +131,19 @@
     },
     "mac": {
       "icon": "build/icon512x512.png",
-      "category": "public.app-category.utilities"
+      "category": "public.app-category.utilities",
+      "protocols": {
+        "name": "exilence",
+        "schemes": [
+          "exilence"
+        ]
+      }
     },
     "linux": {
-      "artifactName": "Exilence-CE-${version}.${ext}",
+      "artifactName": "Exilence-CE-Pricing-${version}.${ext}",
       "icon": "build/icon512x512.png",
       "target": "AppImage",
       "category": "Utility"
-    },
-    "protocols": {
-      "name": "exilence",
-      "schemes": [
-        "exilence"
-      ]
     },
     "fileOptions": {
       "files": [

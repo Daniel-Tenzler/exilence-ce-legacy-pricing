@@ -15,7 +15,6 @@ import { IToken } from '../interfaces/token.interface';
 import { externalService } from '../services/external.service';
 import { getCharacterLeagues } from '../utils/league.utils';
 import { fromStream } from '../utils/rxjs.utils';
-import { openCustomLink } from '../utils/window.utils';
 import { electronService } from './../services/electron.service';
 import { Account } from './domains/account';
 import { RootStore } from './rootStore';
@@ -117,7 +116,9 @@ export class AccountStore {
 
   @action
   loadOAuthPage() {
-    openCustomLink(this.authUrl);
+    electronService.ipcRenderer
+      .invoke('open-oauth-page', this.authUrl)
+      .catch(() => this.loginWithOAuthFail());
   }
 
   @action
