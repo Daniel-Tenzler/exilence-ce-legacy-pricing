@@ -119,7 +119,8 @@ export function getExternalPriceFromNinjaExchangeLine(
     corrupted: false,
     totalStacksize: 0,
     tier: 0,
-    exchangeVolume: type === 'DivinationCard' || type === 'Essence' ? line.volumePrimaryValue : undefined,
+    exchangeVolume:
+      type === 'DivinationCard' || type === 'Essence' ? line.volumePrimaryValue : undefined,
     count: getExchangeObservationCount(type, calculated, line.volumePrimaryValue),
     quality: 0,
     detailsUrl: detailsUrl,

@@ -7,11 +7,23 @@ const blightMapName = /^(Blighted|Blight-ravaged) Map \(Tier (\d+)\)$/i;
 const chronicle = 'Chronicle of Atzoatl';
 const tome = 'Forbidden Tome';
 
-export function getTomeAreaLevel(item: Pick<IItem, 'name' | 'baseType' | 'typeLine' | 'ilvl' |
-  'properties' | 'notableProperties' | 'additionalProperties'>) {
+export function getTomeAreaLevel(
+  item: Pick<
+    IItem,
+    | 'name'
+    | 'baseType'
+    | 'typeLine'
+    | 'ilvl'
+    | 'properties'
+    | 'notableProperties'
+    | 'additionalProperties'
+  >
+) {
   if (![item.name, item.baseType, item.typeLine].includes(tome)) return undefined;
   for (const property of [
-    ...(item.properties ?? []), ...(item.notableProperties ?? []), ...(item.additionalProperties ?? []),
+    ...(item.properties ?? []),
+    ...(item.notableProperties ?? []),
+    ...(item.additionalProperties ?? []),
   ]) {
     const text = stripItemMarkup(property.name ?? '').trim();
     const match = /^Area Level\b\s*:?\s*(\d+)?/i.exec(text);
@@ -25,11 +37,14 @@ export function getTomeAreaLevel(item: Pick<IItem, 'name' | 'baseType' | 'typeLi
 
 function cleanRoomName(text: string) {
   return stripItemMarkup(text.replace(/<\w+>\{([^{}]*)\}/g, '$1'))
-    .replace(/[’‘]/g, "'").trim();
+    .replace(/[’‘]/g, "'")
+    .trim();
 }
 
 function roomKey(text: string) {
-  return cleanRoomName(text).replace(/\s+\(Tier [1-3]\)$/i, '').toLowerCase();
+  return cleanRoomName(text)
+    .replace(/\s+\(Tier [1-3]\)$/i, '')
+    .toLowerCase();
 }
 
 export function getMapGeneration(icon?: string) {
@@ -50,7 +65,9 @@ export function getBlightMapName(item: IItem, mapTier: number) {
   const type = tieredBase?.[1] ?? /^(Blighted|Blight-ravaged)\s/i.exec(item.typeLine)?.[1];
   const tier = mapTier || Number(tieredBase?.[2]);
   if (type && tier >= 1 && tier <= 17) {
-    return `${type.toLowerCase() === 'blighted' ? 'Blighted' : 'Blight-ravaged'} Map (Tier ${tier})`;
+    return `${
+      type.toLowerCase() === 'blighted' ? 'Blighted' : 'Blight-ravaged'
+    } Map (Tier ${tier})`;
   }
 }
 
@@ -59,7 +76,8 @@ export function getOpenTempleRooms(item: IItem) {
   const rooms = new Set<string>();
   const blocked = new Set<string>();
   const properties = [
-    ...(item.properties ?? []), ...(item.notableProperties ?? []),
+    ...(item.properties ?? []),
+    ...(item.notableProperties ?? []),
     ...(item.additionalProperties ?? []),
   ];
   const header = /^(Open|Obstructed|Closed|Blocked) Rooms\b\s*:?\s*/i;
@@ -85,7 +103,8 @@ export function getOpenTempleRooms(item: IItem) {
     readBlock([title, ...values].join('\n'));
   }
   for (const block of [
-    item.secDescrText, item.descrText,
+    item.secDescrText,
+    item.descrText,
     item.explicitMods?.map(getModifierText).join('\n'),
     item.implicitMods?.map(getModifierText).join('\n'),
   ]) {
@@ -98,8 +117,13 @@ export function getOpenTempleRooms(item: IItem) {
 export function matchSpecialMapPrices(item: IPricedItem, prices: IExternalPrice[]) {
   if (item.templeRooms !== undefined) {
     const rooms = new Set(item.templeRooms.map(roomKey));
-    const matches = prices.filter((price) => price.priceCategory === 'IncursionTemple' &&
-      Number.isFinite(price.calculated) && (price.calculated ?? 0) > 0 && rooms.has(roomKey(price.name)));
+    const matches = prices.filter(
+      (price) =>
+        price.priceCategory === 'IncursionTemple' &&
+        Number.isFinite(price.calculated) &&
+        (price.calculated ?? 0) > 0 &&
+        rooms.has(roomKey(price.name))
+    );
     return matches
       .sort((a, b) => (b.calculated ?? 0) - (a.calculated ?? 0) || b.count - a.count)
       .slice(0, 1);

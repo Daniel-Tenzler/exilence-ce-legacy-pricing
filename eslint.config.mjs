@@ -29,6 +29,12 @@ export default defineConfig([globalIgnores(["public/*", "build/*", "dist/*"]), {
         "@typescript-eslint": typescriptEslint,
     },
 
+    settings: {
+        react: {
+            version: "detect",
+        },
+    },
+
     languageOptions: {
         globals: {
             ...globals.browser,

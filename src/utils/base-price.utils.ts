@@ -42,7 +42,10 @@ export function getStashPlainBaseMatch(item: IItem, mapTier: number) {
     return { reason: 'Item cannot be crafted normally' };
   }
   if (
-    item.shaper || item.elder || item.searing || item.tangled ||
+    item.shaper ||
+    item.elder ||
+    item.searing ||
+    item.tangled ||
     Object.values(item.influences ?? {}).some(Boolean)
   ) {
     return { reason: 'Item has influence and needs an influence-specific quote' };

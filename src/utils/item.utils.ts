@@ -19,7 +19,12 @@ import { getStashFoulbornPriceKey } from './foulborn-price.utils';
 import { getStashGemStats } from './gem-price.utils';
 import { getModifierText } from './item-text.utils';
 import { getPriceCheckModifiers } from './manual-price.utils';
-import { getBlightMapName, getMapGeneration, getOpenTempleRooms, getTomeAreaLevel } from './map-price.utils';
+import {
+  getBlightMapName,
+  getMapGeneration,
+  getOpenTempleRooms,
+  getTomeAreaLevel,
+} from './map-price.utils';
 import { getAbyssUniqueVariant } from './unique-price.utils';
 import { getStashVisceraPriceKey, isViscera } from './viscera-price.utils';
 
@@ -83,14 +88,15 @@ export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
     const templeRooms = getOpenTempleRooms(item);
     const gemStats = item.frameType === 4 ? getStashGemStats(item) : undefined;
     const plainBase =
-      !viscera && !blightMapName && !baseInfluences
-        ? getStashPlainBaseMatch(item, mapTier)
-        : {};
+      !viscera && !blightMapName && !baseInfluences ? getStashPlainBaseMatch(item, mapTier) : {};
 
     let name =
       mapTier && item.frameType !== 3 && item.frameType !== 10
         ? item.baseType
-        : getItemName(item.name, item.frameType !== 3 && item.frameType !== 10 ? item.typeLine : undefined);
+        : getItemName(
+            item.name,
+            item.frameType !== 3 && item.frameType !== 10 ? item.typeLine : undefined
+          );
 
     if (necropolisCoffin && item.implicitMods !== undefined && item.implicitMods.length > 0)
       name = item.implicitMods[0];
@@ -98,8 +104,10 @@ export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
     const mappedItem = {
       uuid: uuidv4(),
       itemId: item.id,
-      name: (viscera ? item.typeLine?.trim() || item.baseType : blightMapName) ??
-        getStashCommodityName(item, frameType) ?? name,
+      name:
+        (viscera ? item.typeLine?.trim() || item.baseType : blightMapName) ??
+        getStashCommodityName(item, frameType) ??
+        name,
       typeLine: item.typeLine,
       baseType: item.baseType,
       identified: item.identified,
@@ -118,8 +126,12 @@ export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
       frameType: viscera ? 15 : item.frameType,
       calculated: 0,
       inventoryId: item.inventoryId,
-      elder: Boolean(item.elder) || (!viscera && !blightMapName && templeRooms === undefined && isElderMap(item.implicitMods)),
-      shaper: Boolean(item.shaper) || (!viscera && !blightMapName && templeRooms === undefined && isShaperMap(item.implicitMods)),
+      elder:
+        Boolean(item.elder) ||
+        (!viscera && !blightMapName && templeRooms === undefined && isElderMap(item.implicitMods)),
+      shaper:
+        Boolean(item.shaper) ||
+        (!viscera && !blightMapName && templeRooms === undefined && isShaperMap(item.implicitMods)),
       blighted: blighted,
       coffin: necropolisCoffin,
       beast: beast,
@@ -135,10 +147,8 @@ export function mapItemsToPricedItems(items: IItem[], tab?: IStashTab) {
           ? getLinks(item.sockets.map((t) => t.group))
           : 0,
       sockets: item.sockets !== undefined && item.sockets !== null ? item.sockets.length : 0,
-      quality:
-        gemStats?.quality ?? (item.properties ? getQuality(item.properties) : 0),
-      level:
-        gemStats?.level ?? (item.properties ? getLevel(item.properties) : 0),
+      quality: gemStats?.quality ?? (item.properties ? getQuality(item.properties) : 0),
+      level: gemStats?.level ?? (item.properties ? getLevel(item.properties) : 0),
       stackSize: item.stackSize || 1,
       totalStacksize: item.maxStackSize || 1,
       variant:
@@ -290,7 +300,9 @@ export function isShaperMap(implicitMods: any): boolean {
 
 export function getItemVariant(sockets: ISocket[], explicitMods: any, name: string): string {
   if (explicitMods) {
-    const watchStoneUsesMod = explicitMods.map(getModifierText).find((mod) => mod.includes('uses remaining'));
+    const watchStoneUsesMod = explicitMods
+      .map(getModifierText)
+      .find((mod) => mod.includes('uses remaining'));
     if (watchStoneUsesMod) {
       return watchStoneUsesMod.split(' ')[0];
     }

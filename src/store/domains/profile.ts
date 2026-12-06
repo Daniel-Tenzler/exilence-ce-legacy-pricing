@@ -22,6 +22,7 @@ import { IExternalPrice } from '../../interfaces/external-price.interface';
 import { IPricedItem } from '../../interfaces/priced-item.interface';
 import { IProfile } from '../../interfaces/profile.interface';
 import { ISnapshot } from '../../interfaces/snapshot.interface';
+import { SnapshotTabTiming } from '../../interfaces/snapshot-benchmark.interface';
 import { ISparklineDataPoint } from '../../interfaces/sparkline-data-point.interface';
 import { IStashTabSnapshot } from '../../interfaces/stash-tab-snapshot.interface';
 import { IStashTab } from '../../interfaces/stash.interface';
@@ -48,6 +49,11 @@ import { rootStore, visitor } from './../../index';
 import { externalService } from './../../services/external.service';
 import { Snapshot } from './snapshot';
 import { StashTabSnapshot } from './stashtab-snapshot';
+
+type SnapshotBenchmarkRun = {
+  startedAt: number;
+  tabs: Map<string, SnapshotTabTiming>;
+};
 
 export class Profile {
   @persist uuid: string = uuidv4();
@@ -372,8 +378,9 @@ export class Profile {
   @action snapshot() {
     visitor!.event('Profile', 'Triggered snapshot').send();
 
+    const benchmark: SnapshotBenchmarkRun = { startedAt: performance.now(), tabs: new Map() };
     rootStore.uiStateStore!.setIsSnapshotting(true);
-    this.refreshStashTabs();
+    this.refreshStashTabs(benchmark);
   }
 
   @action clearIncome() {
@@ -438,7 +445,7 @@ export class Profile {
     rootStore.uiStateStore!.setIsSnapshotting(false);
   }
 
-  @action refreshStashTabs() {
+  @action refreshStashTabs(benchmark: SnapshotBenchmarkRun) {
     const accountLeague = rootStore.accountStore.getSelectedAccount.accountLeagues.find(
       (al) => al.leagueId === this.activeLeagueId
     );
@@ -453,14 +460,18 @@ export class Profile {
 
     fromStream(
       accountLeague.getStashTabs(true).pipe(
-        mergeMap((response) => of(this.refreshStashTabsSuccess(league.id, response))),
+        mergeMap((response) => of(this.refreshStashTabsSuccess(league.id, benchmark, response))),
         takeUntil(rootStore.uiStateStore.cancelSnapshot),
         catchError((e: AxiosError) => of(this.refreshStashTabsFail(e, league.id)))
       )
     );
   }
 
-  @action refreshStashTabsSuccess(leagueId: string, firstStashTab?: IStashTab) {
+  @action refreshStashTabsSuccess(
+    leagueId: string,
+    benchmark: SnapshotBenchmarkRun,
+    firstStashTab?: IStashTab
+  ) {
     rootStore.notificationStore.createNotification(
       'refreshing_stash_tabs',
       'success',
@@ -468,7 +479,7 @@ export class Profile {
       undefined,
       leagueId
     );
-    this.getItems(firstStashTab);
+    this.getItems(benchmark, firstStashTab);
   }
 
   @action refreshStashTabsFail(e: AxiosError | Error, leagueId: string) {
@@ -482,7 +493,7 @@ export class Profile {
     this.snapshotFail();
   }
 
-  @action getItems(firstStashTab?: IStashTab) {
+  @action getItems(benchmark: SnapshotBenchmarkRun, firstStashTab?: IStashTab) {
     const accountLeague = rootStore.accountStore.getSelectedAccount.accountLeagues.find(
       (al) => al.leagueId === this.activeLeagueId
     );
@@ -569,8 +580,16 @@ export class Profile {
         }),
         map((result) => {
           const stashTabsWithItems = result[0].map((tab) => {
+            const startedAt = performance.now();
             const stashitems = tab.items;
             const items = stashitems ? mapItemsToPricedItems(stashitems, tab) : [];
+            benchmark.tabs.set(tab.id, {
+              stashTabId: tab.id,
+              name: tab.name,
+              itemStacks: items.length,
+              parseMs: performance.now() - startedAt,
+              pricingMs: 0,
+            });
             return {
               ...{ stashTabId: tab.id },
               ...{ pricedItems: items },
@@ -579,6 +598,7 @@ export class Profile {
 
           const characterWithItems = result[1];
           if (characterWithItems?.data) {
+            const startedAt = performance.now();
             let includedCharacterItems: IPricedItem[] = [];
             if (this.includeInventory) {
               const inventory = characterWithItems?.data?.character.inventory;
@@ -595,18 +615,31 @@ export class Profile {
               value: 0,
               pricedItems: includedCharacterItems,
             };
+            benchmark.tabs.set(characterTab.stashTabId, {
+              stashTabId: characterTab.stashTabId,
+              name: characterWithItems.data.character.name,
+              itemStacks: includedCharacterItems.length,
+              parseMs: performance.now() - startedAt,
+              pricingMs: 0,
+            });
             stashTabsWithItems.push(characterTab);
           }
           return stashTabsWithItems;
         }),
-        mergeMap((stashTabsWithItems) => of(this.getItemsSuccess(stashTabsWithItems, league.id))),
+        mergeMap((stashTabsWithItems) =>
+          of(this.getItemsSuccess(stashTabsWithItems, league.id, benchmark))
+        ),
         takeUntil(rootStore.uiStateStore.cancelSnapshot),
         catchError((e: AxiosError) => of(this.getItemsFail(e, league.id)))
       )
     );
   }
 
-  @action getItemsSuccess(stashTabsWithItems: IStashTabSnapshot[], leagueId: string) {
+  @action getItemsSuccess(
+    stashTabsWithItems: IStashTabSnapshot[],
+    leagueId: string,
+    benchmark: SnapshotBenchmarkRun
+  ) {
     // todo: clean up, must be possible to write this in a nicer manner (perhaps a joint function for both error/success?)
     rootStore.notificationStore.createNotification(
       'get_items',
@@ -615,7 +648,7 @@ export class Profile {
       undefined,
       leagueId
     );
-    this.priceItemsForStashTabs(stashTabsWithItems);
+    this.priceItemsForStashTabs(stashTabsWithItems, benchmark);
   }
 
   @action getItemsFail(e: AxiosError | Error, leagueId: string) {
@@ -624,7 +657,7 @@ export class Profile {
   }
 
   @action
-  priceItemsForStashTabs(stashTabsWithItems: IStashTabSnapshot[]) {
+  priceItemsForStashTabs(stashTabsWithItems: IStashTabSnapshot[], benchmark: SnapshotBenchmarkRun) {
     rootStore.uiStateStore.setStatusMessage('pricing_items');
     let activePriceLeague = rootStore.accountStore.getSelectedAccount.activePriceLeague;
 
@@ -665,15 +698,24 @@ export class Profile {
       activePriceLeague!.id,
       pricingService.priceItem,
       mergeItemStacks,
-      { league: this.activeLeagueId, prices: readManualPrices(this.activeLeagueId) }
+      { league: this.activeLeagueId, prices: readManualPrices(this.activeLeagueId) },
+      (tab, durationMs, pricedStacks) => {
+        const timing = benchmark.tabs.get(tab.stashTabId)!;
+        timing.pricingMs = durationMs;
+        timing.pricedStacks = pricedStacks;
+      }
     );
-    return this.priceItemsForStashTabsSuccess(pricedTabs, audit);
+    return this.priceItemsForStashTabsSuccess(pricedTabs, audit, benchmark);
   }
 
   @action
-  priceItemsForStashTabsSuccess(pricedStashTabs: IStashTabSnapshot[], audit: PricingAudit) {
+  priceItemsForStashTabsSuccess(
+    pricedStashTabs: IStashTabSnapshot[],
+    audit: PricingAudit,
+    benchmark: SnapshotBenchmarkRun
+  ) {
     rootStore.notificationStore.createNotification('price_stash_items', 'success');
-    this.saveSnapshot(pricedStashTabs, audit);
+    this.saveSnapshot(pricedStashTabs, audit, benchmark);
   }
 
   @action
@@ -683,7 +725,11 @@ export class Profile {
   }
 
   @action
-  saveSnapshot(pricedStashTabs: IStashTabSnapshot[], pricingAudit: PricingAudit) {
+  saveSnapshot(
+    pricedStashTabs: IStashTabSnapshot[],
+    pricingAudit: PricingAudit,
+    benchmark: SnapshotBenchmarkRun
+  ) {
     rootStore.uiStateStore.setStatusMessage('saving_snapshot');
     const snapshot: ISnapshot = {
       stashTabSnapshots: pricedStashTabs.map((p) => new StashTabSnapshot(p)),
@@ -699,6 +745,10 @@ export class Profile {
     if (activeAccountLeague) {
       const apiSnapshot = mapSnapshotToApiSnapshot(snapshotToAdd, activeAccountLeague.stashtabList);
       const callback = () => {
+        snapshotToAdd.benchmark = {
+          elapsedMs: performance.now() - benchmark.startedAt,
+          tabs: Array.from(benchmark.tabs.values()),
+        };
         // keep items for only 10 snapshots at all times
         if (this.snapshots.length > 10) {
           this.snapshots[10].stashTabSnapshots.forEach((stss) => {
@@ -712,6 +762,7 @@ export class Profile {
         runInAction(() => {
           if (this.snapshots[0]) {
             this.snapshots[0].pricingAudit = undefined;
+            this.snapshots[0].benchmark = undefined;
           }
           this.snapshots.unshift(snapshotToAdd);
           this.snapshots = this.snapshots.slice(0, 1000);

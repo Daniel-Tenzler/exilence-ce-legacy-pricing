@@ -55,77 +55,78 @@ function priceItem(
   } else {
     let matchedPrices: (IExternalPrice | undefined)[] | undefined =
       specialMapPrices ?? matchCommodityPrices(item, prices);
-    if (!matchedPrices) switch (item.frameType) {
-      case 0: // normal
-      case 1: // magic
-      case 2: // rare
-        if (item.name.indexOf(' Map') > -1) {
-          item.frameType = 0;
-          item.corrupted = false;
-          matchedPrices = prices.filter((p) => p.name === item.name && p.tier === item.tier);
-        } else if (item.beast) {
-          matchedPrices = prices.filter((p) => p.name === item.typeLine);
-        } else {
-          // other (e.g fragments, scarabs)
-          matchedPrices = prices.filter((p) => p.name === item.name);
-        }
-        break;
-      case 3: // unique
-      case 10: // supporter foil
-        matchedPrices = matchUniquePrices(item, prices);
-        break;
-      case 4: // gem
-        matchedPrices = matchGemPrices(item, prices);
-        break;
-      case 5: // currency, including seeds
-        if (item.name.indexOf(' Seed') > -1) {
-          if (item.ilvl > 0 && item.ilvl < 76) {
-            matchedPrices = prices.filter(
-              (p) => p.name === item.name && p.ilvl && p.ilvl > 0 && p.ilvl < 76
-            );
+    if (!matchedPrices)
+      switch (item.frameType) {
+        case 0: // normal
+        case 1: // magic
+        case 2: // rare
+          if (item.name.indexOf(' Map') > -1) {
+            item.frameType = 0;
+            item.corrupted = false;
+            matchedPrices = prices.filter((p) => p.name === item.name && p.tier === item.tier);
+          } else if (item.beast) {
+            matchedPrices = prices.filter((p) => p.name === item.typeLine);
           } else {
-            matchedPrices = prices.filter(
-              (p) => p.name === item.name && p.ilvl && (p.ilvl === 76 || p.ilvl > 76)
-            );
+            // other (e.g fragments, scarabs)
+            matchedPrices = prices.filter((p) => p.name === item.name);
           }
-        } else if (item.coffin) {
+          break;
+        case 3: // unique
+        case 10: // supporter foil
+          matchedPrices = matchUniquePrices(item, prices);
+          break;
+        case 4: // gem
+          matchedPrices = matchGemPrices(item, prices);
+          break;
+        case 5: // currency, including seeds
+          if (item.name.indexOf(' Seed') > -1) {
+            if (item.ilvl > 0 && item.ilvl < 76) {
+              matchedPrices = prices.filter(
+                (p) => p.name === item.name && p.ilvl && p.ilvl > 0 && p.ilvl < 76
+              );
+            } else {
+              matchedPrices = prices.filter(
+                (p) => p.name === item.name && p.ilvl && (p.ilvl === 76 || p.ilvl > 76)
+              );
+            }
+          } else if (item.coffin) {
+            const allMatchedPrices = prices
+              .filter((p) => p.name === item.name)
+              .sort((a, b) => a.ilvl! - b.ilvl!);
+            if (allMatchedPrices.length >= 0) {
+              matchedPrices = [allMatchedPrices.pop()];
+            }
+          } else {
+            matchedPrices = prices.filter((p) => p.name === item.name);
+          }
+          break;
+        case 8: {
+          // prophecy
+          matchedPrices = prices.filter(
+            (p) => p.name === item.name && p.icon.indexOf('Prophecy') > -1
+          );
+          break;
+        }
+        case 9: {
+          // relic
+          matchedPrices = prices.filter((p) => p.name === item.name);
+          break;
+        }
+        case 11: {
+          // allflame-ember
+          // only match against the highest possible item.ilvl
           const allMatchedPrices = prices
-            .filter((p) => p.name === item.name)
+            .filter((p) => p.name === item.name && p.ilvl !== undefined && p.ilvl <= item.ilvl)
             .sort((a, b) => a.ilvl! - b.ilvl!);
           if (allMatchedPrices.length >= 0) {
             matchedPrices = [allMatchedPrices.pop()];
           }
-        } else {
+          break;
+        }
+        default: {
           matchedPrices = prices.filter((p) => p.name === item.name);
         }
-        break;
-      case 8: {
-        // prophecy
-        matchedPrices = prices.filter(
-          (p) => p.name === item.name && p.icon.indexOf('Prophecy') > -1
-        );
-        break;
       }
-      case 9: {
-        // relic
-        matchedPrices = prices.filter((p) => p.name === item.name);
-        break;
-      }
-      case 11: {
-        // allflame-ember
-        // only match against the highest possible item.ilvl
-        const allMatchedPrices = prices
-          .filter((p) => p.name === item.name && p.ilvl !== undefined && p.ilvl <= item.ilvl)
-          .sort((a, b) => a.ilvl! - b.ilvl!);
-        if (allMatchedPrices.length >= 0) {
-          matchedPrices = [allMatchedPrices.pop()];
-        }
-        break;
-      }
-      default: {
-        matchedPrices = prices.filter((p) => p.name === item.name);
-      }
-    }
     // only assign price if we find one item in the price list
     if (matchedPrices && matchedPrices.length === 1) {
       price = matchedPrices[0];
@@ -142,7 +143,9 @@ function priceItem(
     item.priceObservationCount = customPrice || item.name === 'Chaos Orb' ? undefined : price.count;
     item.priceListingCount = price.listingCount;
     if (item.frameType === 4 && (item.level !== price.level || item.quality !== price.quality)) {
-      item.priceMatchLabel = `Market comparison: level ${price.level}, ${price.quality ?? 0}% quality`;
+      item.priceMatchLabel = `Market comparison: level ${price.level}, ${
+        price.quality ?? 0
+      }% quality`;
     }
     if (item.frameType === 3 && price.frameType === 10) {
       item.priceIsEstimate = !customPrice;

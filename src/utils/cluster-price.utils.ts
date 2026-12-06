@@ -13,7 +13,11 @@ export function getClusterPriceKey(base: string, enchant: string, variant: strin
   ) {
     return undefined;
   }
-  const bonuses = stripItemMarkup(enchant).split(/,|\r?\n/).map((bonus) => bonus.trim().replace(/\s+/g, ' ').toLowerCase()).filter(Boolean).sort();
+  const bonuses = stripItemMarkup(enchant)
+    .split(/,|\r?\n/)
+    .map((bonus) => bonus.trim().replace(/\s+/g, ' ').toLowerCase())
+    .filter(Boolean)
+    .sort();
   return bonuses.length ? `cluster:${JSON.stringify([base, bonuses, variant, level])}` : undefined;
 }
 
@@ -31,7 +35,9 @@ export function getStashClusterPriceKey(item: IItem) {
     return undefined;
   }
   const enchants = (item.enchantMods ?? []).map(getModifierText);
-  const addedPassives = enchants.map((mod) => /^Adds (\d+) Passive Skills?$/.exec(mod)).find(Boolean);
+  const addedPassives = enchants
+    .map((mod) => /^Adds (\d+) Passive Skills?$/.exec(mod))
+    .find(Boolean);
   const smallPassive = enchants
     .join('\n')
     .split(/Added Small Passive Skills grant:\s*/i)

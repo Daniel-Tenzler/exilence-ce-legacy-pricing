@@ -37,11 +37,11 @@ import BulkSell from './routes/bulk-sell/BulkSell';
 import Login from './routes/login/Login';
 import NetWorth from './routes/net-worth/NetWorth';
 import Settings from './routes/settings/Settings';
+import SnapshotBenchmark from './routes/snapshot-benchmark/SnapshotBenchmark';
 import { electronService } from './services/electron.service';
 import { RootStore } from './store/rootStore';
 
 declare module '@mui/styles/defaultTheme' {
-  // eslint-disable-next-line @typescript-eslint/no-empty-interface
   interface DefaultTheme extends Theme {}
 }
 
@@ -108,6 +108,7 @@ const App = ({ error }: Props) => {
                     <Route path="/net-worth" component={NetWorth} />
                     <Route path="/settings" component={Settings} />
                     <Route path="/bulk-sell" component={BulkSell} />
+                    <Route path="/snapshot-benchmark" component={SnapshotBenchmark} />
                     <Route
                       exact
                       path="/"

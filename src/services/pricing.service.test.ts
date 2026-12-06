@@ -10,15 +10,24 @@ import { addCurrencyConversions } from '../utils/commodity-price.utils';
 import { getFoulbornPriceKey } from '../utils/foulborn-price.utils';
 import { mapItemsToPricedItems, mergeItemStacks } from '../utils/item.utils';
 import { readManualPrices, saveManualPrice } from '../utils/manual-price.utils';
-import { dedupePrices, excludeLegacyMaps, findPrice, getExternalPriceFromNinjaExchangeLine } from '../utils/price.utils';
+import {
+  dedupePrices,
+  excludeLegacyMaps,
+  findPrice,
+  getExternalPriceFromNinjaExchangeLine,
+} from '../utils/price.utils';
 import { auditSnapshot, formatUnpricedReport } from '../utils/pricing-audit.utils';
-import { getSuggestedTradeModifiers, getTomeSearchGroups, getTradeSearchUrl } from '../utils/trade-search.utils';
+import {
+  getSuggestedTradeModifiers,
+  getTomeSearchGroups,
+  getTradeSearchUrl,
+} from '../utils/trade-search.utils';
 import { getVisceraPriceKey } from '../utils/viscera-price.utils';
 import { pricingService } from './pricing.service';
 
 vi.mock('../index', () => ({}));
 
-const regalia = ({
+const regalia = {
   id: 'item',
   baseType: 'Vaal Regalia',
   typeLine: 'Vaal Regalia',
@@ -26,7 +35,7 @@ const regalia = ({
   frameType: 2,
   ilvl: 86,
   influences: { shaper: true, elder: true },
-} as unknown) as IItem;
+} as unknown as IItem;
 
 const basePrice: IExternalPrice = {
   name: 'Vaal Regalia',
@@ -54,10 +63,7 @@ test('prices a named rare by its exact base, influence set and item level', () =
     { ...regalia, frameType: 3 },
   ]);
   expect(mismatches.map((item) => pricingService.priceItem(item, [], basePrices).total)).toEqual([
-    0,
-    0,
-    0,
-    0,
+    0, 0, 0, 0,
   ]);
 });
 
@@ -135,9 +141,22 @@ test('reports confidence and rejected items without counting exclusions in net w
     { name: 'Regal Orb', count: 15, calculated: 3, icon: '' },
     { name: 'Regal Orb', count: 15, calculated: 4, icon: '' },
   ];
-  const tabs = [{ stashTabId: 'tab', value: 0, pricedItems: [shaper, unsupported, chaos, expensive, ambiguous] }];
+  const tabs = [
+    {
+      stashTabId: 'tab',
+      value: 0,
+      pricedItems: [shaper, unsupported, chaos, expensive, ambiguous],
+    },
+  ];
   const settings = { lowConfidencePricing: false, totalPriceThreshold: 0, priceThreshold: 1 };
-  const result = auditSnapshot(tabs, prices, settings, 'Standard', pricingService.priceItem, mergeItemStacks);
+  const result = auditSnapshot(
+    tabs,
+    prices,
+    settings,
+    'Standard',
+    pricingService.priceItem,
+    mergeItemStacks
+  );
   expect(result.pricedTabs[0].value).toBe(10);
   expect(result.audit).toMatchObject({
     higherConfidence: 10,
@@ -150,23 +169,96 @@ test('reports confidence and rejected items without counting exclusions in net w
       'no-match': { stacks: 1 },
     },
   });
-  const included = auditSnapshot(tabs, prices, { ...settings, lowConfidencePricing: true }, 'Standard', pricingService.priceItem, mergeItemStacks);
+  const included = auditSnapshot(
+    tabs,
+    prices,
+    { ...settings, lowConfidencePricing: true },
+    'Standard',
+    pricingService.priceItem,
+    mergeItemStacks
+  );
   expect(included.pricedTabs[0].value).toBe(135);
   expect(included.audit.includedLowConfidence).toBe(125);
+});
+
+test('reports separate pricing durations and original priced stack counts per tab', () => {
+  const tabs = [
+    {
+      stashTabId: 'equipment',
+      value: 0,
+      pricedItems: mapItemsToPricedItems([
+        regalia,
+        { ...regalia, id: 'matching-stack' },
+        { ...regalia, id: 'manual-stack', ilvl: 85, stackSize: 2 },
+        { ...regalia, id: 'unpriced-stack', ilvl: 84 },
+      ]),
+    },
+    { stashTabId: 'empty', value: 0, pricedItems: [] },
+  ];
+  const settings = { lowConfidencePricing: false, totalPriceThreshold: 0, priceThreshold: 0 };
+  const onTabPriced = vi.fn();
+  let time = 0;
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => time);
+
+  try {
+    const { pricedTabs } = auditSnapshot(
+      tabs,
+      [basePrice],
+      settings,
+      'Standard',
+      (...args) => {
+        time += 10;
+        return pricingService.priceItem(...args);
+      },
+      (...args) => {
+        time += args[0].length;
+        return mergeItemStacks(...args);
+      },
+      { league: 'Standard', prices: new Map([['manual-stack', 5]]) },
+      onTabPriced
+    );
+
+    expect(onTabPriced.mock.calls).toEqual([
+      [tabs[0], 35, 3],
+      [tabs[1], 0, 0],
+    ]);
+    expect(pricedTabs[0].pricedItems).toHaveLength(2);
+    expect(pricedTabs.map((tab) => tab.value)).toEqual([260, 0]);
+  } finally {
+    clock.mockRestore();
+  }
 });
 
 test('prices cluster jewels by enchant, passive count and item-level bracket', () => {
   const baseType = 'Large Cluster Jewel';
   const jewel = {
-    ...regalia, baseType, typeLine: baseType, influences: undefined, ilvl: 86,
-    enchantMods: ['Adds 8 Passive Skills', 'Added Small Passive Skills grant: 10% increased Attack Damage'],
+    ...regalia,
+    baseType,
+    typeLine: baseType,
+    influences: undefined,
+    ilvl: 86,
+    enchantMods: [
+      'Adds 8 Passive Skills',
+      'Added Small Passive Skills grant: 10% increased Attack Damage',
+    ],
   };
   const key = getClusterPriceKey(baseType, '10% increased Attack Damage', '8 passives', 84)!;
-  const prices = new Map([[key, {
-    ...basePrice, basePriceKey: key, name: '10% increased Attack Damage', variant: '8 passives', ilvl: 84,
-  }]]);
+  const prices = new Map([
+    [
+      key,
+      {
+        ...basePrice,
+        basePriceKey: key,
+        name: '10% increased Attack Damage',
+        variant: '8 passives',
+        ilvl: 84,
+      },
+    ],
+  ]);
   const [matching, lowerLevel, corrupted] = mapItemsToPricedItems([
-    jewel, { ...jewel, ilvl: 83 }, { ...jewel, corrupted: true },
+    jewel,
+    { ...jewel, ilvl: 83 },
+    { ...jewel, corrupted: true },
   ]);
   expect(mergeItemStacks([matching, lowerLevel, corrupted])).toHaveLength(3);
   expect(pricingService.priceItem(matching, [], prices).total).toBe(125);
@@ -255,20 +347,56 @@ test('matches Blighted Maps by generation and keeps fallback estimates out of Co
       typeLine: name,
       baseType: name,
       icon: generation
-        ? `https://web.poecdn.com/gen/image/${btoa(JSON.stringify([28, 14, { mn: generation }]))}/hash/map.png`
+        ? `https://web.poecdn.com/gen/image/${btoa(
+            JSON.stringify([28, 14, { mn: generation }])
+          )}/hash/map.png`
         : 'https://web.poecdn.com/image/map.png',
     }))
   );
   expect(mergeItemStacks([exact, unknown, missing])).toHaveLength(3);
   const prices: IExternalPrice[] = [
-    { name, tier: 16, priceCategory: 'BlightedMap', variant: ', Gen-20', mapGeneration: 20, count: 15, calculated: 20, icon: '' },
-    { name, tier: 16, priceCategory: 'BlightedMap', variant: 'Gen-24', mapGeneration: 24, count: 40, calculated: 24, icon: '' },
-    { name, tier: 16, priceCategory: 'BlightedMap', variant: 'Ritual', mapGeneration: 10, count: 4, calculated: 900, icon: '' },
+    {
+      name,
+      tier: 16,
+      priceCategory: 'BlightedMap',
+      variant: ', Gen-20',
+      mapGeneration: 20,
+      count: 15,
+      calculated: 20,
+      icon: '',
+    },
+    {
+      name,
+      tier: 16,
+      priceCategory: 'BlightedMap',
+      variant: 'Gen-24',
+      mapGeneration: 24,
+      count: 40,
+      calculated: 24,
+      icon: '',
+    },
+    {
+      name,
+      tier: 16,
+      priceCategory: 'BlightedMap',
+      variant: 'Ritual',
+      mapGeneration: 10,
+      count: 4,
+      calculated: 900,
+      icon: '',
+    },
   ];
   const tabs = [{ stashTabId: 'maps', value: 0, pricedItems: [exact, unknown, missing] }];
   const settings = { lowConfidencePricing: true, totalPriceThreshold: 0, priceThreshold: 0 };
   const run = (lowConfidencePricing: boolean) =>
-    auditSnapshot(tabs, excludeLegacyMaps(prices), { ...settings, lowConfidencePricing }, 'Standard', pricingService.priceItem, mergeItemStacks);
+    auditSnapshot(
+      tabs,
+      excludeLegacyMaps(prices),
+      { ...settings, lowConfidencePricing },
+      'Standard',
+      pricingService.priceItem,
+      mergeItemStacks
+    );
   expect(run(true).audit).toMatchObject({ higherConfidence: 20, includedLowConfidence: 24 });
   expect(run(true).audit.groups['no-match'].stacks).toBe(1);
   expect(run(false).audit.excludedLowConfidence).toBe(24);
@@ -284,7 +412,13 @@ test('uses the single highest-priced open room on a Chronicle and excludes block
       typeLine: name,
       baseType: name,
       frameType: 5,
-      explicitMods: ['Open Rooms:', 'Tombs', "Doryani's Institute (Tier 3)", 'Obstructed Rooms:', 'Locus of Corruption (Tier 3)'],
+      explicitMods: [
+        'Open Rooms:',
+        'Tombs',
+        "Doryani's Institute (Tier 3)",
+        'Obstructed Rooms:',
+        'Locus of Corruption (Tier 3)',
+      ],
     },
     {
       ...regalia,
@@ -299,17 +433,31 @@ test('uses the single highest-priced open room on a Chronicle and excludes block
       name: '',
       typeLine: name,
       frameType: 5,
-      additionalProperties: [{
-        name: 'Open Rooms: %0',
-        values: [['Tombs\n<default>{Doryani’s Institute}\nBlocked Rooms: Locus of Corruption']],
-        type: 0,
-        displayMode: 0,
-      }],
+      additionalProperties: [
+        {
+          name: 'Open Rooms: %0',
+          values: [['Tombs\n<default>{Doryani’s Institute}\nBlocked Rooms: Locus of Corruption']],
+          type: 0,
+          displayMode: 0,
+        },
+      ],
     },
   ]);
   const prices: IExternalPrice[] = [
-    { name: 'Locus of Corruption (Tier 3)', count: 50, calculated: 800, icon: '', priceCategory: 'IncursionTemple' },
-    { name: "Doryani's Institute (Tier 3)", count: 50, calculated: 100, icon: '', priceCategory: 'IncursionTemple' },
+    {
+      name: 'Locus of Corruption (Tier 3)',
+      count: 50,
+      calculated: 800,
+      icon: '',
+      priceCategory: 'IncursionTemple',
+    },
+    {
+      name: "Doryani's Institute (Tier 3)",
+      count: 50,
+      calculated: 100,
+      icon: '',
+      priceCategory: 'IncursionTemple',
+    },
     { name: 'Tombs', count: 50, calculated: 10, icon: '', priceCategory: 'IncursionTemple' },
   ];
   expect(pricingService.priceItem(temple, prices, new Map())).toMatchObject({
@@ -324,25 +472,43 @@ test('uses the single highest-priced open room on a Chronicle and excludes block
 
 test('prices normalized exchange items and includes thin trades only when configured', () => {
   const [card, essence] = mapItemsToPricedItems([
-    { ...regalia, name: 'The Warlord', typeLine: 'The Warlord', frameType: undefined!, frameTypeId: 'DivinationCard' },
-    { ...regalia, name: '[Woe|Wailing Essence of Woe]', typeLine: 'Wailing Essence of Woe',
-      frameType: undefined!, frameTypeId: 'Currency', stackSize: 3 },
+    {
+      ...regalia,
+      name: 'The Warlord',
+      typeLine: 'The Warlord',
+      frameType: undefined!,
+      frameTypeId: 'DivinationCard',
+    },
+    {
+      ...regalia,
+      name: '[Woe|Wailing Essence of Woe]',
+      typeLine: 'Wailing Essence of Woe',
+      frameType: undefined!,
+      frameTypeId: 'Currency',
+      stackSize: 3,
+    },
   ]);
   const quote = (name: string, category: string, value: number, volume: number) =>
     getExternalPriceFromNinjaExchangeLine(
-      { id: name, primaryValue: value, volumePrimaryValue: volume }, { id: name, name }, category, 'Covens'
+      { id: name, primaryValue: value, volumePrimaryValue: volume },
+      { id: name, name },
+      category,
+      'Covens'
     );
   const prices = [
     quote('The Warlord', 'DivinationCard', 10, 8.33),
     quote('Wailing Essence of Woe', 'Essence', 1, 0.1667),
     { ...quote('Wailing Essence of Woe', 'Currency', 99, 99), priceCategory: undefined },
   ];
-  const check = (lowConfidencePricing: boolean) => auditSnapshot(
-    [{ stashTabId: 'tab', value: 0, pricedItems: [card, essence] }],
-    prices,
-    { lowConfidencePricing, totalPriceThreshold: 0, priceThreshold: 0 },
-    'Covens', pricingService.priceItem, mergeItemStacks
-  );
+  const check = (lowConfidencePricing: boolean) =>
+    auditSnapshot(
+      [{ stashTabId: 'tab', value: 0, pricedItems: [card, essence] }],
+      prices,
+      { lowConfidencePricing, totalPriceThreshold: 0, priceThreshold: 0 },
+      'Covens',
+      pricingService.priceItem,
+      mergeItemStacks
+    );
   expect(check(false).audit.groups['low-confidence'].rows).toEqual([
     expect.objectContaining({ name: 'The Warlord', value: 10, exchangeVolume: 8.33 }),
     expect.objectContaining({ name: 'Wailing Essence of Woe', value: 3, exchangeVolume: 0.1667 }),
@@ -360,7 +526,9 @@ test('values shards from live parent quotes without displacing an observed shard
     { name: 'Scroll of Wisdom', calculated: 0.02, icon: '', count: 100 },
   ]);
   expect(pricingService.priceItem({ ...shard }, prices, new Map())).toMatchObject({
-    total: 0.035, priceIsEstimate: true, priceMatchLabel: 'Conversion estimate: 20 → 1 Orb of Transmutation',
+    total: 0.035,
+    priceIsEstimate: true,
+    priceMatchLabel: 'Conversion estimate: 20 → 1 Orb of Transmutation',
   });
   expect(pricingService.priceItem(fragment, prices, new Map()).total).toBe(0.004);
   const direct = { name: shard.name, calculated: 0.01, icon: '', count: 35, frameType: 5 };
@@ -369,81 +537,185 @@ test('values shards from live parent quotes without displacing an observed shard
 
 test('matches alternate gem names and identified Lightpoacher socket variants', () => {
   const property = (name: string, value: string) => ({
-    name, values: [[value]], type: 0, displayMode: 0,
+    name,
+    values: [[value]],
+    type: 0,
+    displayMode: 0,
   });
   const [rune, thunder, lightpoacher, unknown] = mapItemsToPricedItems([
-    { ...regalia, name: '', baseType: 'Stormbind', typeLine: 'Rune Blast', frameType: 4,
-      properties: [property('Level', '1'), property('Quality', '+20%')] },
-    { ...regalia, name: '', baseType: 'Thunderstorm', typeLine: 'Thunderburst', frameType: 4,
-      properties: [property('Level', '1'), property('Quality', '+23%')], corrupted: true },
-    { ...regalia, name: 'Lightpoacher', typeLine: 'Great Crown', baseType: 'Great Crown', frameType: 3,
-      identified: true, explicitMods: ['Has 1 Abyssal Socket'] },
-    { ...regalia, name: '', typeLine: 'Heavy Belt', baseType: 'Heavy Belt', frameType: 3, identified: false },
+    {
+      ...regalia,
+      name: '',
+      baseType: 'Stormbind',
+      typeLine: 'Rune Blast',
+      frameType: 4,
+      properties: [property('Level', '1'), property('Quality', '+20%')],
+    },
+    {
+      ...regalia,
+      name: '',
+      baseType: 'Thunderstorm',
+      typeLine: 'Thunderburst',
+      frameType: 4,
+      properties: [property('Level', '1'), property('Quality', '+23%')],
+      corrupted: true,
+    },
+    {
+      ...regalia,
+      name: 'Lightpoacher',
+      typeLine: 'Great Crown',
+      baseType: 'Great Crown',
+      frameType: 3,
+      identified: true,
+      explicitMods: ['Has 1 Abyssal Socket'],
+    },
+    {
+      ...regalia,
+      name: '',
+      typeLine: 'Heavy Belt',
+      baseType: 'Heavy Belt',
+      frameType: 3,
+      identified: false,
+    },
   ]);
   const prices: IExternalPrice[] = [
     { name: 'Stormbind', frameType: 4, level: 1, quality: 20, calculated: 2, count: 40, icon: '' },
-    { name: 'Thunderstorm', frameType: 4, level: 1, quality: 23, corrupted: true, calculated: 1, count: 40, icon: '' },
+    {
+      name: 'Thunderstorm',
+      frameType: 4,
+      level: 1,
+      quality: 23,
+      corrupted: true,
+      calculated: 1,
+      count: 40,
+      icon: '',
+    },
     { name: 'Lightpoacher', frameType: 3, variant: '1 Jewel', calculated: 4, count: 100, icon: '' },
-    { name: 'Lightpoacher', frameType: 3, variant: '2 Jewels', calculated: 19, count: 100, icon: '' },
+    {
+      name: 'Lightpoacher',
+      frameType: 3,
+      variant: '2 Jewels',
+      calculated: 19,
+      count: 100,
+      icon: '',
+    },
     { name: 'Heavy Belt', frameType: 3, calculated: 9999, count: 100, icon: '' },
   ];
   const { pricedTabs } = auditSnapshot(
-    [{ stashTabId: 'tab', value: 0, pricedItems: [rune, thunder, lightpoacher, unknown] }], prices,
+    [{ stashTabId: 'tab', value: 0, pricedItems: [rune, thunder, lightpoacher, unknown] }],
+    prices,
     { lowConfidencePricing: false, totalPriceThreshold: 0, priceThreshold: 0 },
-    'Covens', pricingService.priceItem, mergeItemStacks
+    'Covens',
+    pricingService.priceItem,
+    mergeItemStacks
   );
   expect(pricedTabs[0].pricedItems.map(({ name, total }) => [name, total])).toEqual([
-    ['Rune Blast', 2], ['Thunderburst', 1], ['Lightpoacher', 4],
+    ['Rune Blast', 2],
+    ['Thunderburst', 1],
+    ['Lightpoacher', 4],
   ]);
 });
 
 test('groups Forbidden Tomes by displayed area level and chooses defining rare rolls', () => {
-  const tome = { ...regalia, name: '', baseType: 'Forbidden Tome', typeLine: 'Forbidden Tome', frameType: 5 };
+  const tome = {
+    ...regalia,
+    name: '',
+    baseType: 'Forbidden Tome',
+    typeLine: 'Forbidden Tome',
+    frameType: 5,
+  };
   const items = mapItemsToPricedItems([
     { ...tome, ilvl: 85 },
     { ...tome, ilvl: 83 },
-    { ...tome, ilvl: 85, properties: [{ name: 'Area Level', values: [['76']], type: 0, displayMode: 0 }] },
-    { ...regalia, name: 'Gale Butcher', typeLine: 'Viridian Jewel', baseType: 'Viridian Jewel',
-      corrupted: true, implicitMods: ['Corrupted Blood cannot be inflicted on you'] },
-    { ...regalia, name: 'Onslaught Road', typeLine: 'Titan Greaves', baseType: 'Titan Greaves',
-      explicitMods: ['30% increased Movement Speed', '+90 to maximum Life', '+39% to Cold Resistance',
-        '+40% to Lightning Resistance'], craftedMods: ['+13% to Fire and Chaos Resistances'] },
+    {
+      ...tome,
+      ilvl: 85,
+      properties: [{ name: 'Area Level', values: [['76']], type: 0, displayMode: 0 }],
+    },
+    {
+      ...regalia,
+      name: 'Gale Butcher',
+      typeLine: 'Viridian Jewel',
+      baseType: 'Viridian Jewel',
+      corrupted: true,
+      implicitMods: ['Corrupted Blood cannot be inflicted on you'],
+    },
+    {
+      ...regalia,
+      name: 'Onslaught Road',
+      typeLine: 'Titan Greaves',
+      baseType: 'Titan Greaves',
+      explicitMods: [
+        '30% increased Movement Speed',
+        '+90 to maximum Life',
+        '+39% to Cold Resistance',
+        '+40% to Lightning Resistance',
+      ],
+      craftedMods: ['+13% to Fire and Chaos Resistances'],
+    },
   ]);
   const { audit } = auditSnapshot(
-    [{ stashTabId: 'tab', value: 0, pricedItems: items }], [],
+    [{ stashTabId: 'tab', value: 0, pricedItems: items }],
+    [],
     { lowConfidencePricing: true, totalPriceThreshold: 0, priceThreshold: 0 },
-    'Covens', pricingService.priceItem, mergeItemStacks
+    'Covens',
+    pricingService.priceItem,
+    mergeItemStacks
   );
   const rows = audit.groups['no-match'].rows;
   const groups = getTomeSearchGroups('Covens', rows);
-  expect(groups.map(({ areaLevel, quantity }) => [areaLevel, quantity])).toEqual([[83, 2], [76, 1]]);
+  expect(groups.map(({ areaLevel, quantity }) => [areaLevel, quantity])).toEqual([
+    [83, 2],
+    [76, 1],
+  ]);
   const query = JSON.parse(new URL(groups[0].url).searchParams.get('q')!).query;
-  expect(query).toMatchObject({ type: 'Forbidden Tome', filters: {
-    map_filters: { filters: { area_level: { min: 83 } } },
-  } });
+  expect(query).toMatchObject({
+    type: 'Forbidden Tome',
+    filters: {
+      map_filters: { filters: { area_level: { min: 83 } } },
+    },
+  });
   expect(query.filters.misc_filters).toBeUndefined();
   const lowerQuery = JSON.parse(new URL(groups[1].url).searchParams.get('q')!).query;
   expect(lowerQuery.filters.map_filters.filters.area_level).toEqual({ min: 76, max: 76 });
   const jewel = rows.find((row) => row.name.startsWith('Gale Butcher'))!;
-  const jewelQuery = JSON.parse(new URL(getTradeSearchUrl('Covens', jewel, getSuggestedTradeModifiers(jewel))!)
-    .searchParams.get('q')!).query;
-  expect(jewelQuery.stats).toEqual([{ type: 'and', filters: [{ id: 'implicit.stat_1658498488' }] }]);
+  const jewelQuery = JSON.parse(
+    new URL(
+      getTradeSearchUrl('Covens', jewel, getSuggestedTradeModifiers(jewel))!
+    ).searchParams.get('q')!
+  ).query;
+  expect(jewelQuery.stats).toEqual([
+    { type: 'and', filters: [{ id: 'implicit.stat_1658498488' }] },
+  ]);
   const boots = rows.find((row) => row.name.startsWith('Onslaught Road'))!;
   expect(getSuggestedTradeModifiers(boots)).toEqual([
-    '30% increased Movement Speed', '+90 to maximum Life', '+40% to Lightning Resistance', '+39% to Cold Resistance',
+    '30% increased Movement Speed',
+    '+90 to maximum Life',
+    '+40% to Lightning Resistance',
+    '+39% to Cold Resistance',
   ]);
 });
 
 test('prices clean uninfluenced bases only at their exact item level', () => {
   const name = 'Amethyst Ring';
-  const item = { ...regalia, name: '', baseType: name, typeLine: name, frameType: 0, influences: {} };
+  const item = {
+    ...regalia,
+    name: '',
+    baseType: name,
+    typeLine: name,
+    frameType: 0,
+    influences: {},
+  };
   const key = getPlainBasePriceKey(name, 86)!;
   const prices = new Map([[key, { ...basePrice, name, basePriceKey: key, calculated: 18 }]]);
   const [normal, lower, rare, eldritch] = mapItemsToPricedItems([
-    item, { ...item, ilvl: 85 }, { ...item, frameType: 2 }, { ...item, searing: true },
+    item,
+    { ...item, ilvl: 85 },
+    { ...item, frameType: 2 },
+    { ...item, searing: true },
   ]);
-  const totals = [normal, lower, rare, eldritch].map((base) =>
-    pricingService.priceItem(base, [], prices).total
+  const totals = [normal, lower, rare, eldritch].map(
+    (base) => pricingService.priceItem(base, [], prices).total
   );
   expect(totals).toEqual([18, 0, 0, 0]);
 });
@@ -538,8 +810,14 @@ test('applies a saved price only to the exact stash item in its league', () => {
   const unpriced = run('Covens');
   expect(unpriced.audit.groups['no-match'].rows).toEqual(
     expect.arrayContaining([
-      expect.objectContaining({ itemId: 'manual-rare', modifiers: ['Fractured: +45% to Fire Resistance'] }),
-      expect.objectContaining({ itemId: 'other-rare', modifiers: ['Fractured: +20% to Cold Resistance'] }),
+      expect.objectContaining({
+        itemId: 'manual-rare',
+        modifiers: ['Fractured: +45% to Fire Resistance'],
+      }),
+      expect.objectContaining({
+        itemId: 'other-rare',
+        modifiers: ['Fractured: +20% to Cold Resistance'],
+      }),
     ])
   );
   const copied = formatUnpricedReport(unpriced.audit, 'no-match');
@@ -549,9 +827,16 @@ test('applies a saved price only to the exact stash item in its league', () => {
 
   saveManualPrice('Covens', 'manual-rare', 70);
   const priced = run('Covens');
-  expect(priced.audit).toMatchObject({ manualPriceLeague: 'Covens', manualValue: 70, higherConfidence: 0 });
+  expect(priced.audit).toMatchObject({
+    manualPriceLeague: 'Covens',
+    manualValue: 70,
+    higherConfidence: 0,
+  });
   expect(priced.pricedTabs[0].value).toBe(70);
-  expect(priced.pricedTabs[0].pricedItems[0]).toMatchObject({ itemId: 'manual-rare', manualUnitPrice: 70 });
+  expect(priced.pricedTabs[0].pricedItems[0]).toMatchObject({
+    itemId: 'manual-rare',
+    manualUnitPrice: 70,
+  });
   expect(priced.pricedTabs[0].pricedItems[0]).not.toHaveProperty('priceCheckModifiers');
   expect(priced.audit.groups['no-match'].rows).toHaveLength(1);
   expect(run('Standard').audit.manualValue).toBe(0);
@@ -565,18 +850,20 @@ test('applies a saved price only to the exact stash item in its league', () => {
 });
 
 test('builds a browser search from an audited rare and only its selected comparable rolls', () => {
-  const [rare] = mapItemsToPricedItems([{
-    ...regalia,
-    identified: true,
-    corrupted: false,
-    influences: {},
-    explicitMods: [
-      { description: '+45% to Fire Resistance', flags: { fractured: true } },
-      { description: '+91 to maximum Life' },
-      { description: '+12% chance to [Spell Suppression|Suppress Spell Damage]' },
-      { description: '+22% to Fire and Cold Resistances' },
-    ] as unknown as string[],
-  }]);
+  const [rare] = mapItemsToPricedItems([
+    {
+      ...regalia,
+      identified: true,
+      corrupted: false,
+      influences: {},
+      explicitMods: [
+        { description: '+45% to Fire Resistance', flags: { fractured: true } },
+        { description: '+91 to maximum Life' },
+        { description: '+12% chance to [Spell Suppression|Suppress Spell Damage]' },
+        { description: '+22% to Fire and Cold Resistances' },
+      ] as unknown as string[],
+    },
+  ]);
   const { audit } = auditSnapshot(
     [{ stashTabId: 'tab', value: 0, pricedItems: [rare] }],
     [],
@@ -588,29 +875,36 @@ test('builds a browser search from an audited rare and only its selected compara
   );
   const [row] = audit.groups['no-match'].rows;
   expect(new URL(getTradeSearchUrl(audit.league, row)!).pathname).toBe('/trade/search/Standard');
-  expect(JSON.parse(new URL(getTradeSearchUrl(audit.league, row)!).searchParams.get('q')!).query.stats)
-    .toEqual([]);
-  const url = new URL(getTradeSearchUrl(audit.league, row, [
-    row.modifiers![0], row.modifiers![2], row.modifiers![3],
-  ])!);
+  expect(
+    JSON.parse(new URL(getTradeSearchUrl(audit.league, row)!).searchParams.get('q')!).query.stats
+  ).toEqual([]);
+  const url = new URL(
+    getTradeSearchUrl(audit.league, row, [row.modifiers![0], row.modifiers![2], row.modifiers![3]])!
+  );
   expect(JSON.parse(url.searchParams.get('q')!)).toEqual({
     query: {
       status: { option: 'online' },
       type: 'Vaal Regalia',
       stats: [
         { type: 'and', filters: [{ id: 'fractured.stat_3372524247', value: { min: 45 } }] },
-        { type: 'count', value: { min: 1 }, filters: [
-          { id: 'explicit.stat_3680664274', value: { min: 12 } },
-          { id: 'explicit.stat_492027537', value: { min: 12 } },
-        ] },
+        {
+          type: 'count',
+          value: { min: 1 },
+          filters: [
+            { id: 'explicit.stat_3680664274', value: { min: 12 } },
+            { id: 'explicit.stat_492027537', value: { min: 12 } },
+          ],
+        },
       ],
       filters: {
         type_filters: { filters: { rarity: { option: 'rare' } } },
-        misc_filters: { filters: {
-          ilvl: { min: 86 },
-          corrupted: { option: 'false' },
-          fractured_item: { option: 'true' },
-        } },
+        misc_filters: {
+          filters: {
+            ilvl: { min: 86 },
+            corrupted: { option: 'false' },
+            fractured_item: { option: 'true' },
+          },
+        },
       },
     },
     sort: { price: 'asc' },
@@ -619,13 +913,21 @@ test('builds a browser search from an audited rare and only its selected compara
 
 test('uses the base type from older audit rows without searching for a rare item name', () => {
   const row = {
-    id: 'old', name: 'Fate Mantle Vaal Regalia', baseType: 'Vaal Regalia', quantity: 1, value: 0,
-    tabs: '', category: 'Equipment and bases', ilvl: 86,
+    id: 'old',
+    name: 'Fate Mantle Vaal Regalia',
+    baseType: 'Vaal Regalia',
+    quantity: 1,
+    value: 0,
+    tabs: '',
+    category: 'Equipment and bases',
+    ilvl: 86,
   };
   const url = new URL(getTradeSearchUrl('Hardcore Standard', row)!);
   expect(url.pathname).toBe('/trade/search/Hardcore%20Standard');
   expect(JSON.parse(url.searchParams.get('q')!).query).toEqual({
-    type: 'Vaal Regalia', status: { option: 'online' }, stats: [],
+    type: 'Vaal Regalia',
+    status: { option: 'online' },
+    stats: [],
     filters: { misc_filters: { filters: { ilvl: { min: 86 } } } },
   });
 });
@@ -633,7 +935,12 @@ test('uses the base type from older audit rows without searching for a rare item
 test('keeps the original market stack threshold and never merges it with a manual price', () => {
   const items = mapItemsToPricedItems(
     ['hand-priced', 'market-a', 'market-b'].map((id) => ({
-      ...regalia, id, name: '', typeLine: 'Chromatic Orb', frameType: 5, stackSize: 2,
+      ...regalia,
+      id,
+      name: '',
+      typeLine: 'Chromatic Orb',
+      frameType: 5,
+      stackSize: 2,
     }))
   );
   const result = auditSnapshot(
@@ -658,14 +965,27 @@ test('prices only the corresponding Foulborn modifier combination and link brack
     { ...item, explicitMods: [crit] },
     { ...item, explicitMods: [crit, might] },
     { ...item, explicitMods: ['Minions have +99% to Chaos Resistance'] },
-    { ...item, explicitMods: [crit], sockets: Array.from({ length: 6 }, () => ({ group: 0 })) as IItem['sockets'] },
+    {
+      ...item,
+      explicitMods: [crit],
+      sockets: Array.from({ length: 6 }, () => ({ group: 0 })) as IItem['sockets'],
+    },
   ]);
   const quotes = [
     { ...basePrice, name, basePriceKey: getFoulbornPriceKey(name, 'Minion Crit'), calculated: 5 },
-    { ...basePrice, name, basePriceKey: getFoulbornPriceKey(name, 'Minion Unholy, Minion Crit'), calculated: 9 },
+    {
+      ...basePrice,
+      name,
+      basePriceKey: getFoulbornPriceKey(name, 'Minion Unholy, Minion Crit'),
+      calculated: 9,
+    },
   ];
   const prices = new Map(quotes.map((quote) => [quote.basePriceKey!, quote]));
-  expect([single, double, unknown, sixLink].map((row) => pricingService.priceItem(row, quotes, prices).total)).toEqual([5, 9, 0, 0]);
+  expect(
+    [single, double, unknown, sixLink].map(
+      (row) => pricingService.priceItem(row, quotes, prices).total
+    )
+  ).toEqual([5, 9, 0, 0]);
 });
 
 test('matches marked-up gem properties, visceras and multi-line cluster enchants', () => {
@@ -676,7 +996,9 @@ test('matches marked-up gem properties, visceras and multi-line cluster enchants
       typeLine: 'Avenging Flame',
       baseType: 'Flamewood Support',
       frameType: 4,
-      hybrid: { properties: [{ name: '[GemLevel|Level]: %0', values: [['1', 0]] }] as IItem['properties'] },
+      hybrid: {
+        properties: [{ name: '[GemLevel|Level]: %0', values: [['1', 0]] }] as IItem['properties'],
+      },
     },
     {
       ...regalia,
@@ -697,38 +1019,72 @@ test('matches marked-up gem properties, visceras and multi-line cluster enchants
       ],
     },
   ]);
-  const gemPrice = { ...basePrice, basePriceKey: undefined, frameType: 4, name: 'Flamewood Support', level: 1, quality: 0 };
+  const gemPrice = {
+    ...basePrice,
+    basePriceKey: undefined,
+    frameType: 4,
+    name: 'Flamewood Support',
+    level: 1,
+    quality: 0,
+  };
   expect(pricingService.priceItem(gem, [gemPrice], new Map()).total).toBe(125);
-  expect(viscera.basePriceKey).toBe(getVisceraPriceKey("Desert Queen's Crown", ['(35-50)% increased Damage while Blind']));
-  expect(cluster.basePriceKey).toBe(getClusterPriceKey(
-    'Large Cluster Jewel',
-    'Sword Attacks deal 12% increased Damage with Hits and Ailments, Axe Attacks deal 12% increased Damage with Hits and Ailments',
-    '8 passives',
-    75
-  ));
+  expect(viscera.basePriceKey).toBe(
+    getVisceraPriceKey("Desert Queen's Crown", ['(35-50)% increased Damage while Blind'])
+  );
+  expect(cluster.basePriceKey).toBe(
+    getClusterPriceKey(
+      'Large Cluster Jewel',
+      'Sword Attacks deal 12% increased Damage with Hits and Ailments, Axe Attacks deal 12% increased Damage with Hits and Ailments',
+      '8 passives',
+      75
+    )
+  );
 });
 
 test('matches divination cards by category regardless of their icon', () => {
   const [card] = mapItemsToPricedItems([
     { ...regalia, name: '', typeLine: 'Lucky Connections', frameType: 6, stackSize: 3 },
   ]);
-  const quote = { name: card.name, count: 15, icon: '', calculated: 2, priceCategory: 'DivinationCard' };
+  const quote = {
+    name: card.name,
+    count: 15,
+    icon: '',
+    calculated: 2,
+    priceCategory: 'DivinationCard',
+  };
   expect(pricingService.priceItem(card, [quote], new Map()).total).toBe(6);
   expect(
-    pricingService.priceItem(card, [{ ...quote, priceCategory: 'Currency', icon: 'InventoryIcon.png' }], new Map()).total
+    pricingService.priceItem(
+      card,
+      [{ ...quote, priceCategory: 'Currency', icon: 'InventoryIcon.png' }],
+      new Map()
+    ).total
   ).toBe(0);
 });
 
 test('uses foil only when the regular unique has no matching quote', () => {
   const [ring] = mapItemsToPricedItems([
-    { ...regalia, name: 'Heartbound Loop', typeLine: 'Moonstone Ring', frameType: 3, identified: true },
+    {
+      ...regalia,
+      name: 'Heartbound Loop',
+      typeLine: 'Moonstone Ring',
+      frameType: 3,
+      identified: true,
+    },
   ]);
   const foil = { name: ring.name, count: 50, icon: '', calculated: 1, frameType: 10 };
   const regular = { ...foil, frameType: 3, calculated: 2, count: 4 };
   const tabs = [{ stashTabId: 'tab', value: 0, pricedItems: [ring] }];
   const settings = { lowConfidencePricing: true, totalPriceThreshold: 0, priceThreshold: 0 };
   const run = (prices: IExternalPrice[], lowConfidencePricing: boolean) =>
-    auditSnapshot(tabs, prices, { ...settings, lowConfidencePricing }, 'Covens', pricingService.priceItem, mergeItemStacks);
+    auditSnapshot(
+      tabs,
+      prices,
+      { ...settings, lowConfidencePricing },
+      'Covens',
+      pricingService.priceItem,
+      mergeItemStacks
+    );
   expect(run([foil], true).pricedTabs[0].pricedItems[0]).toMatchObject({
     calculated: 1,
     priceMatchLabel: 'Price comparison: supporter foil',
@@ -742,7 +1098,14 @@ test('uses foil only when the regular unique has no matching quote', () => {
 });
 
 test('exports base rejection reasons without changing exact-level matching', () => {
-  const item = { ...regalia, name: '', baseType: 'Amethyst Ring', typeLine: 'Amethyst Ring', frameType: 0, influences: {} };
+  const item = {
+    ...regalia,
+    name: '',
+    baseType: 'Amethyst Ring',
+    typeLine: 'Amethyst Ring',
+    frameType: 0,
+    influences: {},
+  };
   const items = mapItemsToPricedItems([
     item,
     { ...item, frameType: 1 },
@@ -750,9 +1113,17 @@ test('exports base rejection reasons without changing exact-level matching', () 
   ]);
   const { audit } = auditSnapshot(
     [{ stashTabId: 'bases', value: 0, pricedItems: items }],
-    [{ ...basePrice, name: 'Amethyst Ring', basePriceKey: getPlainBasePriceKey('Amethyst Ring', 85) }],
+    [
+      {
+        ...basePrice,
+        name: 'Amethyst Ring',
+        basePriceKey: getPlainBasePriceKey('Amethyst Ring', 85),
+      },
+    ],
     { lowConfidencePricing: true, totalPriceThreshold: 0, priceThreshold: 0 },
-    'Covens', pricingService.priceItem, mergeItemStacks
+    'Covens',
+    pricingService.priceItem,
+    mergeItemStacks
   );
   const copied = formatUnpricedReport(audit, 'no-match');
   expect(copied).toContain('No market quote for this base at its exact item level');

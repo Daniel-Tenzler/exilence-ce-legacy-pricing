@@ -1,4 +1,4 @@
-import { Theme } from '@mui/material';
+import { alpha, SxProps, Theme } from '@mui/material/styles';
 import createStyles from '@mui/styles/createStyles';
 import makeStyles from '@mui/styles/makeStyles';
 import { primaryLighter } from '../../assets/themes/exilence-theme';
@@ -6,6 +6,18 @@ import { hex2rgba } from '../../utils/misc.utils';
 
 const tableHeadCellBorder = '1px solid rgba(56, 56, 56, 0.6)';
 const tableCellBorder = '1px solid rgba(56, 56, 56, 0.2)';
+const tableRowHover = (theme: Theme) => alpha(theme.palette.primary.main, 0.16);
+
+export const compactTableStyles: SxProps<Theme> = (theme) => ({
+  bgcolor: 'background.paper',
+  '& .MuiTableCell-head': {
+    bgcolor: 'background.paper',
+    fontWeight: 500,
+    py: 0.5,
+  },
+  '& .MuiTableCell-body': { height: 42 },
+  '& .MuiTableRow-hover:hover': { backgroundColor: tableRowHover(theme) },
+});
 
 export const useStyles = makeStyles((theme: Theme) =>
   createStyles({
@@ -51,7 +63,7 @@ export const useStyles = makeStyles((theme: Theme) =>
       outline: 0,
       verticalAlign: 'middle',
       '&:hover': {
-        backgroundColor: `rgba(163, 21, 69, 0.16)`,
+        backgroundColor: tableRowHover(theme),
       },
       borderBottom: '1px solid rgba(81, 81, 81, 0.6)',
     },

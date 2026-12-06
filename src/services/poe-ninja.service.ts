@@ -40,7 +40,7 @@ export const poeninjaService = {
 function ignoreRemovedCategory<T>() {
   return catchError<AxiosResponse<T>, Observable<AxiosResponse<T>>>((e: AxiosError) =>
     e.response && e.response.status === 404
-      ? of(({ data: undefined } as unknown) as AxiosResponse<T>)
+      ? of({ data: undefined } as unknown as AxiosResponse<T>)
       : throwError(() => e)
   );
 }

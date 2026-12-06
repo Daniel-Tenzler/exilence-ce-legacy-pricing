@@ -26,7 +26,7 @@ export function itemIcon(options: { accessor: string; header: string }): Column<
     Header: header,
     accessor,
     minWidth: 100,
-    // eslint-disable-next-line react/display-name
+
     Cell: (data: any) => {
       const value = data.row.values[accessor];
       return <ItemIconCell value={value} frameType={data.row.original.frameType} />;
@@ -45,7 +45,6 @@ export function itemName(
     minWidth: 120,
     accessor,
     ...(!bulkSellView && {
-      // eslint-disable-next-line react/display-name
       Cell: (data: any) => {
         const value = data.row.values[accessor];
         return (
@@ -68,7 +67,7 @@ export function itemLinks(options: { accessor: string; header: string }): Column
     Header: header,
     accessor,
     maxWidth: 60,
-    // eslint-disable-next-line react/display-name
+
     Cell: (data: any) => {
       const value = data.row.values[accessor];
       const noLinks = (value: number) => {
@@ -90,7 +89,7 @@ export function itemCell(options: {
     Header: header,
     accessor,
     align,
-    // eslint-disable-next-line react/display-name
+
     Cell: (data: any) => {
       const value = data.row.values[accessor];
       return <ItemCell value={value} available={value} />;
@@ -105,7 +104,7 @@ export function itemCorrupted(options: { accessor: string; header: string }): Co
     Header: header,
     accessor,
     minWidth: 60,
-    // eslint-disable-next-line react/display-name
+
     Cell: (data: any) => {
       const value = data.row.values[accessor];
       return <ItemCorruptedCell value={value} />;
@@ -124,7 +123,7 @@ export function itemIlvlTier(options: {
     accessor,
     align: 'right',
     maxWidth: 60,
-    // eslint-disable-next-line react/display-name
+
     Cell: (row: any) => {
       return <span>{row.value}</span>;
     },
@@ -137,7 +136,7 @@ export function itemTabs(options: { accessor: string; header: string }): Column<
   return {
     Header: header,
     accessor,
-    // eslint-disable-next-line react/display-name
+
     Cell: (data: any) => {
       const value = data.row.values[accessor];
       return <ItemTabsCell tabs={value ? value : ''} />;
@@ -158,7 +157,7 @@ export function itemQuantity(options: {
     align: 'right',
     sortType: 'basic',
     maxWidth: 80,
-    // eslint-disable-next-line react/display-name
+
     Cell: (data: any) => {
       const value = data.row.values[accessor];
       return <ItemQuantityCell quantity={value} diff={diff} />;
@@ -178,7 +177,7 @@ export function sparkLine(options: { accessor: string; header: string }): Column
     minWidth: 190,
     width: 190,
     disableResizing: true,
-    // eslint-disable-next-line react/display-name
+
     Cell: (data: any) => {
       const value = data.row.original['sparkLine'];
       return <SparklineCell sparkline={value} id={data.row.id} />;
@@ -203,7 +202,7 @@ export function itemValue(options: {
     accessor,
     align: 'right',
     sortType: 'basic',
-    // eslint-disable-next-line react/display-name
+
     Cell: (data: any) => {
       let value = 0;
       if (cumulative) {

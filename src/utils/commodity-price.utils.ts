@@ -4,8 +4,16 @@ import type { IPricedItem } from '../interfaces/priced-item.interface';
 import { stripItemMarkup } from './item-text.utils';
 
 const frameTypes: Record<string, number> = {
-  normal: 0, magic: 1, rare: 2, unique: 3, gem: 4, skillgem: 4,
-  currency: 5, divinationcard: 6, foil: 9, supporterfoil: 10,
+  normal: 0,
+  magic: 1,
+  rare: 2,
+  unique: 3,
+  gem: 4,
+  skillgem: 4,
+  currency: 5,
+  divinationcard: 6,
+  foil: 9,
+  supporterfoil: 10,
 };
 
 export function getStashFrameType(item: Pick<IItem, 'frameType' | 'frameTypeId'>) {
@@ -15,8 +23,9 @@ export function getStashFrameType(item: Pick<IItem, 'frameType' | 'frameTypeId'>
 
 export function getStashCommodityName(item: IItem, frameType: number) {
   if (frameType !== 5 && frameType !== 6) return undefined;
-  const names = [item.name, item.typeLine, item.baseType]
-    .map((name) => stripItemMarkup(name ?? '').trim());
+  const names = [item.name, item.typeLine, item.baseType].map((name) =>
+    stripItemMarkup(name ?? '').trim()
+  );
   if (frameType === 6) return names.find((name) => name && name !== 'Divination Card');
   return names.find((name) => /\bEssence of\b/i.test(name));
 }
@@ -27,12 +36,17 @@ const conversions = [
 ];
 
 export function matchCommodityPrices(item: IPricedItem, prices: IExternalPrice[]) {
-  const category = item.frameType === 6 ? 'DivinationCard' :
-    item.frameType === 5 && /\bEssence of\b/i.test(item.name) ? 'Essence' : undefined;
+  const category =
+    item.frameType === 6
+      ? 'DivinationCard'
+      : item.frameType === 5 && /\bEssence of\b/i.test(item.name)
+      ? 'Essence'
+      : undefined;
   const conversion = item.frameType === 5 && conversions.some(({ name }) => name === item.name);
   if (!category && !conversion) return undefined;
-  const named = prices.filter((price) =>
-    price.name === item.name && Number.isFinite(price.calculated) && (price.calculated ?? 0) > 0
+  const named = prices.filter(
+    (price) =>
+      price.name === item.name && Number.isFinite(price.calculated) && (price.calculated ?? 0) > 0
   );
   if (conversion) {
     const direct = named.filter((price) => price.priceCategory !== 'CurrencyConversion');
@@ -50,23 +64,28 @@ export function addCurrencyConversions(prices: IExternalPrice[]) {
     if (!market?.calculated || !Number.isFinite(market.calculated) || market.calculated <= 0) {
       return [];
     }
-    return [{
-      ...market,
-      name,
-      calculated: market.calculated / units,
-      totalStacksize: units,
-      priceCategory: 'CurrencyConversion',
-      priceMatchLabel: `Conversion estimate: ${units} → 1 ${parent}`,
-    }];
+    return [
+      {
+        ...market,
+        name,
+        calculated: market.calculated / units,
+        totalStacksize: units,
+        priceCategory: 'CurrencyConversion',
+        priceMatchLabel: `Conversion estimate: ${units} → 1 ${parent}`,
+      },
+    ];
   });
   return prices.concat(derived);
 }
 
 export function getExchangeObservationCount(
-  category: string, value: number, volume: number | undefined
+  category: string,
+  value: number,
+  volume: number | undefined
 ) {
   if (!Number.isFinite(value) || value <= 0) return 0;
-  const units = volume !== undefined && Number.isFinite(volume) ? Math.round(Math.max(0, volume) / value) : 0;
+  const units =
+    volume !== undefined && Number.isFinite(volume) ? Math.round(Math.max(0, volume) / value) : 0;
   // For thin card and essence trades, let the audit apply the confidence setting.
   return category === 'DivinationCard' || category === 'Essence' ? units : Math.max(11, units);
 }

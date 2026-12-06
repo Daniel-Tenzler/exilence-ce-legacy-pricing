@@ -71,13 +71,15 @@
     "test": "vitest run",
     "electron-build": "electron-builder",
     "release": "npm run react-build && tsc -p electron && electron-builder --publish=never",
-    "start": "tsc -p electron && concurrently --kill-others \"npm run react-start\" \"tsc -p electron -w\" \"wait-on http://localhost:3000 && electron .\"",
+    "start": "tsc -p electron --incremental --tsBuildInfoFile build/electron.tsbuildinfo && concurrently --kill-others \"npm run react-start\" \"tsc -p electron --incremental --tsBuildInfoFile build/electron.tsbuildinfo -w\" \"wait-on http://localhost:3000 && electron .\"",
     "build": "npm run react-build && tsc -p electron && electron-build",
     "smoke-build-linux": "npm run react-build && tsc -p electron && electron-builder -l --publish=never",
     "smoke-build-mac": "npm run react-build && tsc -p electron && electron-builder -m --publish=never",
     "smoke-build-win": "npm run react-build && tsc -p electron && electron-builder -w --publish=never",
     "eslint": "eslint \"./**/*.{js,jsx,ts,tsx}\"",
-    "prettier": "prettier \"./**/*.{js,jsx,ts,tsx}\""
+    "eslint:fix": "npm run eslint -- --fix",
+    "prettier": "prettier \"./**/*.{js,jsx,ts,tsx}\"",
+    "prettier:write": "npm run prettier -- --ignore-path .gitignore --write"
   },
   "devDependencies": {
     "@eslint/eslintrc": "3.3.6",

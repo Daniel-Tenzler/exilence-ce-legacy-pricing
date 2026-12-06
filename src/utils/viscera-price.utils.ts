@@ -23,7 +23,10 @@ export function getVisceraPriceKey(name: string, modifiers: Modifier[]) {
     .filter(Boolean)
     .sort();
   if (name?.trim() && normalized.length > 0) {
-    return `viscera:${JSON.stringify([name.trim().toLowerCase().replace(/[’‘]/g, "'"), normalized])}`;
+    return `viscera:${JSON.stringify([
+      name.trim().toLowerCase().replace(/[’‘]/g, "'"),
+      normalized,
+    ])}`;
   }
 }
 

@@ -36,8 +36,8 @@ export class PriceStore {
       interval(this.checkInterval).pipe(
         switchMap(() => {
           // when polling, only fetch for active league
-          const activePriceLeagueId = this.rootStore.accountStore.getSelectedAccount
-            .activePriceLeague?.id;
+          const activePriceLeagueId =
+            this.rootStore.accountStore.getSelectedAccount.activePriceLeague?.id;
           if (!this.rootStore.uiStateStore.isSnapshotting && activePriceLeagueId) {
             this.ensurePricesForLeague(activePriceLeagueId);
           }
@@ -48,12 +48,11 @@ export class PriceStore {
   }
 
   @computed get timeSincePricesFetched() {
-    const activePriceLeagueId = this.rootStore.accountStore.getSelectedAccount.activePriceLeague
-      ?.id;
+    const activePriceLeagueId =
+      this.rootStore.accountStore.getSelectedAccount.activePriceLeague?.id;
     if (activePriceLeagueId) {
-      const leaguePriceDetails = this.rootStore.priceStore.getLeaguePriceDetails(
-        activePriceLeagueId
-      );
+      const leaguePriceDetails =
+        this.rootStore.priceStore.getLeaguePriceDetails(activePriceLeagueId);
       const leaguePriceSource = this.rootStore.priceStore.getLeaguePriceSource(leaguePriceDetails);
       return leaguePriceSource.timeSincePricesFetched;
     }

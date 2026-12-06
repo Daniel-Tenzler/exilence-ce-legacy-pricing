@@ -137,7 +137,8 @@ export function auditSnapshot(
     items: IPricedItem[],
     onMerge?: (stack: IPricedItem, member: IPricedItem) => void
   ) => IPricedItem[],
-  manual?: { league: string; prices: ReadonlyMap<string, number> }
+  manual?: { league: string; prices: ReadonlyMap<string, number> },
+  onTabPriced?: (tab: IStashTabSnapshot, durationMs: number, pricedStacks: number) => void
 ) {
   const audit: PricingAudit = {
     higherConfidence: 0,
@@ -217,7 +218,9 @@ export function auditSnapshot(
         baseReason ??
         (item.templeRooms?.length === 0 ? 'Open room data unavailable' : undefined) ??
         (item.basePriceInfo
-          ? `${item.basePriceInfo.baseName} · ilvl ${item.basePriceInfo.exact.ilvl} · ${item.basePriceInfo.exact.influence ?? 'Uninfluenced'}`
+          ? `${item.basePriceInfo.baseName} · ilvl ${item.basePriceInfo.exact.ilvl} · ${
+              item.basePriceInfo.exact.influence ?? 'Uninfluenced'
+            }`
           : undefined),
       count: item.priceObservationCount,
       listingCount: item.priceListingCount,
@@ -238,7 +241,8 @@ export function auditSnapshot(
           quality: item.quality,
           mapTier: item.tier,
           tomeAreaLevel: item.tomeAreaLevel,
-          influences: item.frameType < 3 && !item.tier ? normalizeBaseInfluences(item.variant) : undefined,
+          influences:
+            item.frameType < 3 && !item.tier ? normalizeBaseInfluences(item.variant) : undefined,
         },
         itemDetails: category
           ? [
@@ -260,6 +264,8 @@ export function auditSnapshot(
 
   let manualValue = 0;
   const pricedTabs = tabs.map((tab) => {
+    const startedAt = onTabPriced ? performance.now() : 0;
+    let pricedStacks = 0;
     const included: IPricedItem[] = [];
     const marketItems: IPricedItem[] = [];
     for (const item of tab.pricedItems) {
@@ -268,6 +274,7 @@ export function auditSnapshot(
       if (manualUnitPrice !== undefined && Number.isFinite(total) && total > 0) {
         const priced = { ...item, calculated: manualUnitPrice, total, manualUnitPrice };
         included.push(priced);
+        pricedStacks++;
         manualValue += total;
         record('manual', priced, tab);
       } else {
@@ -292,10 +299,12 @@ export function auditSnapshot(
       // Pick the closest market variant before applying confidence or price thresholds.
       const specificMatches = isGem
         ? matchGemPrices(item, candidates)
-        : (item.frameType === 3 || item.frameType === 10) && !item.basePriceKey && !item.name.startsWith('Foulborn ')
+        : (item.frameType === 3 || item.frameType === 10) &&
+          !item.basePriceKey &&
+          !item.name.startsWith('Foulborn ')
         ? matchUniquePrices(item, candidates)
-         : matchSpecialMapPrices(item, item.templeRooms ? templeQuotes : candidates) ??
-           matchCommodityPrices(item, candidates);
+        : matchSpecialMapPrices(item, item.templeRooms ? templeQuotes : candidates) ??
+          matchCommodityPrices(item, candidates);
       const eligible = specificMatches
         ? specificMatches.length === 1
           ? specificMatches.filter(isEligible)
@@ -309,6 +318,7 @@ export function auditSnapshot(
       }
       if (priced.total > 0 && priced.total >= settings.totalPriceThreshold) {
         included.push(priced);
+        pricedStacks += members.get(item.uuid)?.length ?? 1;
         if (priced.priceIsEstimate || (priced.priceObservationCount ?? Infinity) <= 10) {
           audit.includedLowConfidence += priced.total;
           record('included', priced, tab);
@@ -339,11 +349,15 @@ export function auditSnapshot(
         }
       }
     }
-    return {
+    const pricedTab = {
       ...tab,
-      pricedItems: mergeItemStacks(included).map(({ priceCheckModifiers, basePriceRejection, ...item }) => item),
+      pricedItems: mergeItemStacks(included).map(
+        ({ priceCheckModifiers, basePriceRejection, ...item }) => item
+      ),
       value: included.reduce((sum, item) => sum + item.total, 0),
     };
+    onTabPriced?.(tab, performance.now() - startedAt, pricedStacks);
+    return pricedTab;
   });
 
   for (const issue of Object.keys(audit.groups) as PricingIssue[]) {

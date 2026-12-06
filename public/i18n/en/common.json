@@ -28,6 +28,7 @@
     "redirect_not_working": "If the button doesn't work, copy the link below and paste it to your preferred browser",
     "error_boundary": "You encountered an error",
     "net_worth": "Net worth",
+    "snapshot_benchmark": "Snapshot benchmark",
     "settings": "Settings",
     "bulk_sell": "Bulk sell",
     "save_profile": "Edit profile",
@@ -59,6 +60,21 @@
     "reset_indexeddb": "Reset Data",
     "release_channel_settings": "Release Channel Settings",
     "app_exit_action_settings": "Application on exit action"
+  },
+  "snapshot_benchmark": {
+    "no_profile": "Select a profile to see its snapshot benchmark.",
+    "no_timings": "Take a new snapshot to record timings for this profile.",
+    "elapsed": "Full snapshot",
+    "parse": "Parse",
+    "pricing": "Pricing",
+    "combined": "Parse + pricing",
+    "tab": "Stash tab",
+    "priced_stacks": "Priced stacks",
+    "item_stacks": "Item stacks",
+    "total_price": "Total price (chaos)",
+    "tab_timings": "Per-tab timings",
+    "explanation": "Tab timings measure local item parsing, stack merging, and pricing. Full snapshot time also includes fetching, rate-limit waits, shared pricing work, and saving.",
+    "character": "Character · {{name}}"
   },
   "label": {
     "items_missing": "No items exist on snapshot",

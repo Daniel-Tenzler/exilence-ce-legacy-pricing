@@ -29,8 +29,10 @@ const corruptedBlood = 'Implicit: Corrupted Blood cannot be inflicted on you';
 export function getTradeModifierFilters(modifier: string): TradeStat[] {
   const description = stripItemMarkup(modifier);
   if (description === corruptedBlood) return [{ id: 'implicit.stat_1658498488' }];
-  const [prefix, text] =
-    /^(Fractured|Implicit|Crafted): (.+)$/.exec(description)?.slice(1) ?? ['explicit', description];
+  const [prefix, text] = /^(Fractured|Implicit|Crafted): (.+)$/.exec(description)?.slice(1) ?? [
+    'explicit',
+    description,
+  ];
   const roll = /\d+/.exec(text);
   if (!roll) return [];
   const ids = statIds[text.replace(/\d+/, '#')] ?? [];
@@ -42,12 +44,15 @@ export function getTradeModifierFilters(modifier: string): TradeStat[] {
 
 export function getSuggestedTradeModifiers(row: PricingAuditRow) {
   const { frameType, identified } = row.tradeItem ?? {};
-  const gear = frameType === undefined
-    ? row.category === 'Jewels' || row.category === 'Equipment and bases'
-    : frameType === 1 || frameType === 2;
+  const gear =
+    frameType === undefined
+      ? row.category === 'Jewels' || row.category === 'Equipment and bases'
+      : frameType === 1 || frameType === 2;
   if (!gear || identified === false) return [];
   const supported = (row.modifiers ?? []).filter((mod) => getTradeModifierFilters(mod).length);
-  const defining = supported.filter((mod) => mod.startsWith('Fractured: ') || mod === corruptedBlood);
+  const defining = supported.filter(
+    (mod) => mod.startsWith('Fractured: ') || mod === corruptedBlood
+  );
   if (defining.length) return defining;
   const speed = supported.find((mod) => /^(?:[3-9]\d|\d{3,})% increased Movement Speed$/.test(mod));
   const life = supported.find((mod) => /^\+(?:[8-9]\d|\d{3,}) to maximum Life$/.test(mod));
@@ -60,8 +65,10 @@ export function getSuggestedTradeModifiers(row: PricingAuditRow) {
 
 function getAuditTomeAreaLevel(row: PricingAuditRow) {
   if (row.name !== 'Forbidden Tome') return undefined;
-  return row.tradeItem?.tomeAreaLevel ??
-    (row.ilvl && row.ilvl >= 68 ? Math.min(row.ilvl, 83) : undefined);
+  return (
+    row.tradeItem?.tomeAreaLevel ??
+    (row.ilvl && row.ilvl >= 68 ? Math.min(row.ilvl, 83) : undefined)
+  );
 }
 
 export function getTomeSearchGroups(league: string, rows: PricingAuditRow[]) {
@@ -85,33 +92,59 @@ export function getTradeSearchUrl(league: string, row: PricingAuditRow, modifier
   const frame = item?.frameType;
   const unique = frame === 3 || frame === 9 || frame === 10 || row.category === 'Uniques';
   const gem = frame === 4 || row.category === 'Gems';
-  const gear = !gem && !item?.mapTier && row.category !== 'Maps' &&
-    (unique || frame === 1 || frame === 2 || (frame === 0 && !!row.ilvl) || row.category === 'Equipment and bases' ||
-      row.category === 'Flasks' || row.category === 'Jewels');
+  const gear =
+    !gem &&
+    !item?.mapTier &&
+    row.category !== 'Maps' &&
+    (unique ||
+      frame === 1 ||
+      frame === 2 ||
+      (frame === 0 && !!row.ilvl) ||
+      row.category === 'Equipment and bases' ||
+      row.category === 'Flasks' ||
+      row.category === 'Jewels');
   const clean = (text?: string) => stripItemMarkup(text ?? '').trim();
   const foulborn = unique && row.name.startsWith('Foulborn ');
-  const name = unique && item?.identified !== false && row.name !== row.baseType
-    ? clean(row.name.replace(/^Foulborn /, '')) : '';
-  const commodity = frame === 5 || frame === 6 || row.category === 'Divination cards' ||
+  const name =
+    unique && item?.identified !== false && row.name !== row.baseType
+      ? clean(row.name.replace(/^Foulborn /, ''))
+      : '';
+  const commodity =
+    frame === 5 ||
+    frame === 6 ||
+    row.category === 'Divination cards' ||
     row.category === 'Currency and fragments';
-  let type = gem ? getGemPriceName(clean(item?.typeLine || row.name)) :
-    commodity ? clean(row.name) : clean(row.baseType || item?.typeLine);
+  let type = gem
+    ? getGemPriceName(clean(item?.typeLine || row.name))
+    : commodity
+    ? clean(row.name)
+    : clean(row.baseType || item?.typeLine);
   // Blight is a map filter. The audit's synthetic tiered name is not a trade base.
   const blight = /^(Blighted|Blight-ravaged) Map \(Tier (\d+)\)$/i.exec(row.name);
   if (blight) type = '';
   if (!name && !type && !blight) type = clean(row.name);
   if (!league.trim() || (!name && !type && !blight)) return undefined;
 
-  const rarity = frame === 10 ? 'uniquefoil' : unique ? 'unique' :
-    gear && frame === 2 ? 'rare' : gear && frame === 1 ? 'magic' :
-    gear && frame === 0 && row.ilvl ? 'normal' : undefined;
+  const rarity =
+    frame === 10
+      ? 'uniquefoil'
+      : unique
+      ? 'unique'
+      : gear && frame === 2
+      ? 'rare'
+      : gear && frame === 1
+      ? 'magic'
+      : gear && frame === 0 && row.ilvl
+      ? 'normal'
+      : undefined;
   const misc: Record<string, TradeFilter> = {
     ...(gear && !!row.ilvl && !unique && { ilvl: { min: row.ilvl } }),
-    ...((gear || gem || item?.mapTier) && item?.corrupted !== undefined &&
-      { corrupted: { option: String(item.corrupted) } }),
+    ...((gear || gem || item?.mapTier) &&
+      item?.corrupted !== undefined && { corrupted: { option: String(item.corrupted) } }),
     ...(gear && item?.identified === false && { identified: { option: 'false' } }),
-    ...(row.modifiers?.some((mod) => mod.startsWith('Fractured: ')) &&
-      { fractured_item: { option: 'true' } }),
+    ...(row.modifiers?.some((mod) => mod.startsWith('Fractured: ')) && {
+      fractured_item: { option: 'true' },
+    }),
     ...(foulborn && { foulborn_item: { option: 'true' } }),
     ...(gem && !!item?.level && { gem_level: { min: item.level, max: item.level } }),
     ...(gem && !!item?.quality && { quality: { min: item.quality } }),
@@ -126,7 +159,9 @@ export function getTradeSearchUrl(league: string, row: PricingAuditRow, modifier
     ...(tier > 0 && { map_tier: { min: tier, max: tier } }),
     ...(areaLevel && { area_level: { min: areaLevel, ...(areaLevel < 83 && { max: areaLevel }) } }),
     ...(blight && {
-      [blight[1].toLowerCase() === 'blighted' ? 'map_blighted' : 'map_uberblighted']: { option: 'true' },
+      [blight[1].toLowerCase() === 'blighted' ? 'map_blighted' : 'map_uberblighted']: {
+        option: 'true',
+      },
     }),
   };
   const selected = modifiers.map(getTradeModifierFilters).filter((stats) => stats.length > 0);
@@ -145,10 +180,13 @@ export function getTradeSearchUrl(league: string, row: PricingAuditRow, modifier
       ...(rarity && { type_filters: { filters: { rarity: { option: rarity } } } }),
       ...(Object.keys(misc).length > 0 && { misc_filters: { filters: misc } }),
       ...(Object.keys(map).length > 0 && { map_filters: { filters: map } }),
-      ...(gear && item && item.links >= 5 &&
-        { socket_filters: { filters: { links: { min: item.links } } } }),
+      ...(gear &&
+        item &&
+        item.links >= 5 && { socket_filters: { filters: { links: { min: item.links } } } }),
     },
   };
   const json = JSON.stringify({ query, sort: { price: 'asc' } });
-  return `https://www.pathofexile.com/trade/search/${encodeURIComponent(league)}?q=${encodeURIComponent(json)}`;
+  return `https://www.pathofexile.com/trade/search/${encodeURIComponent(
+    league
+  )}?q=${encodeURIComponent(json)}`;
 }

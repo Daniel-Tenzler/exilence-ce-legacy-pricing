@@ -3,6 +3,7 @@ import BurstModeIcon from '@mui/icons-material/BurstMode';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import SettingsIcon from '@mui/icons-material/Settings';
+import SpeedIcon from '@mui/icons-material/Speed';
 import {
   Divider,
   Drawer,
@@ -70,6 +71,21 @@ const NavigationMenu = ({ open, toggleSidenav, handleRedirect }: NavigationMenuP
             </Tooltip>
           </ListItemIcon>
           <ListItemText primary={t('title.net_worth')} />
+        </ListItem>
+        <ListItem
+          button
+          key="snapshot-benchmark"
+          selected={location.pathname === '/snapshot-benchmark'}
+          onClick={() => handleRedirect('/snapshot-benchmark')}
+          aria-label={t('title.snapshot_benchmark')}
+          aria-current={location.pathname === '/snapshot-benchmark' ? 'page' : undefined}
+        >
+          <ListItemIcon>
+            <Tooltip title={t('title.snapshot_benchmark') || ''} placement="right">
+              <SpeedIcon />
+            </Tooltip>
+          </ListItemIcon>
+          <ListItemText primary={t('title.snapshot_benchmark')} />
         </ListItem>
         <ListItem
           button

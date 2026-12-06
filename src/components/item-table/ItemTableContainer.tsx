@@ -283,7 +283,7 @@ const ItemTableContainer = ({
                     clearFilter={() => handleFilter(undefined, '')}
                     searchText={searchFilterText}
                   />
-                   <ItemTableFilterSubtotal array={getItems} divineRate={tableDivineRate} />
+                  <ItemTableFilterSubtotal array={getItems} divineRate={tableDivineRate} />
                 </Stack>
               </Grid>
               <Grid item className={classes.actionArea} id="items-table-actions" md={5}>

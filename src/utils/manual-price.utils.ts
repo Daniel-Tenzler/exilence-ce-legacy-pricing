@@ -30,7 +30,9 @@ export function saveManualPrice(league: string, itemId: string, value?: number) 
   localStorage.setItem(storagePrefix + league, JSON.stringify(Object.fromEntries(prices)));
 }
 
-type Modifier = string | { description?: string; text?: string; flags?: { fractured?: boolean; crafted?: boolean } };
+type Modifier =
+  | string
+  | { description?: string; text?: string; flags?: { fractured?: boolean; crafted?: boolean } };
 
 export function getPriceCheckModifiers(item: {
   fracturedMods?: Modifier[];
