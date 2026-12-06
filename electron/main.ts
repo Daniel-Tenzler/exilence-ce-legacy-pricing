@@ -155,7 +155,7 @@ function createWindow() {
           type: 'warning',
           message: 'Another application handles Exilence sign-in on this system.',
           detail:
-            'To sign in to Exilence CE Pricing, use a separate environment where the original Exilence is not installed.',
+            'To sign in to Exilence CE Pricing Rework, use a separate environment where the original Exilence is not installed.',
         });
         return;
       }
@@ -163,7 +163,7 @@ function createWindow() {
       if (!app.setAsDefaultProtocolClient(protocol, handlerPath, handlerArgs)) {
         await dialog.showMessageBox(mainWindow, {
           type: 'warning',
-          message: 'Exilence CE Pricing could not register its sign-in callback.',
+          message: 'Exilence CE Pricing Rework could not register its sign-in callback.',
         });
         return;
       }

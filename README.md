@@ -1,28 +1,26 @@
-Exilence CE
-[![Become a Ko-fi](https://shields.io/badge/ko--fi-Buy_me_a_coffee-ff5f5f?logo=ko-fi&style=for-the-badgeKo-fi)](https://ko-fi.com/ExilenceCE)
-===
-Exilence CE (previously Exilence Next) is a desktop application that helps you calculate how valuable your character, inventory and stash tabs are. The data is broken down and summarized over time, to see how much you earn on an hourly basis. To add to this, you can also group up with friends directly within the app to see your combined net worth.
+# Exilence CE Pricing Rework
 
-The app is a successor to our old application named Exilence, previously known as ExileParty.
+Exilence CE Pricing Rework is an independently maintained fork of the archived [Exilence CE Legacy](https://github.com/exilence-ce/exilence-ce-legacy) project, with its own releases.
+
+The app tracks the value of your Path of Exile stash and inventory over time. This fork updates item pricing and adds features such as manual prices, trade searches for unpriced items, and net worth charts in Divine Orbs. See [Acknowledgements](#acknowledgements) for the original project and developer credits.
 
 ![Preview image](https://i.imgur.com/IfyINev.png)
 
 ## Contents
 
 - [Download](#download)
-- [Changelog](https://github.com/exilence-ce/exilence-ce/blob/master/CHANGELOG.md)
+- [Changelog](CHANGELOG.md)
 - [Platform](#platform)
 - [Contributing with development](#contributing-with-development)
-- [Contact us](#contact-us)
-- [Supporting us](#supporting-us)
+- [Upstream community](#upstream-community)
 - [Acknowledgements](#acknowledgements)
 - [License](#license)
 
 ## Download
 
-See the [Exilence CE Pricing releases](https://github.com/Daniel-Tenzler/exilence-ce-legacy-pricing/releases).
+See the [Exilence CE Pricing Rework releases](https://github.com/Daniel-Tenzler/exilence-ce-legacy-pricing/releases).
 
-The pricing fork uses its own install location and settings. The legacy Path of Exile login service still sends `exilence://` links to one app per desktop. If the original Exilence already handles those links, use Windows Sandbox or a separate virtual machine to sign in to the pricing fork.
+The pricing fork uses its own install location and settings. The legacy Path of Exile login service still sends `exilence://` links to one app per desktop. If Exilence CE Legacy already handles those links, use Windows Sandbox or a separate virtual machine to sign in to the pricing fork.
 
 ## Platform
 
@@ -37,7 +35,7 @@ Currently runs with:
 
 ## Contributing with development
 
-Before submitting a PR, please see our [contributing guidelines](https://github.com/exilence-ce/exilence-ce/blob/master/CONTRIBUTING.md).
+See the [coding guidelines](CONTRIBUTING.md#coding-guidelines) and submit changes to [this fork](https://github.com/Daniel-Tenzler/exilence-ce-legacy-pricing/pulls).
 
 ---
 **Prerequisite for building LINUX**
@@ -48,7 +46,7 @@ Set up the protocol handler in an environment where the original Exilence is not
 
 ```bash
 [Desktop Entry]
-Name=Exilence CE Pricing
+Name=Exilence CE Pricing Rework
 Exec="/absolute/path/to/Exilence-CE-Pricing-X.Y.Z.AppImage" %u
 Icon=<ABSOLUTE PATH TO ExilenceCE>/ExilenceCEApp/public/icon.ico
 Terminal=false
@@ -80,20 +78,15 @@ npm run build (optional, to build the installer for production)
 npm run release (optional, to build the installer for production and release)
 ```
 
-## Contact us
+## Upstream community
 
-Communicate with us at our Discord https://discord.gg/2T3WXBgjaM
-
-Report bugs at https://github.com/exilence-ce/exilence-ce/issues
-
-## Supporting us
-
-If you feel like chiming in with something, here's our Ko-fi: https://ko-fi.com/ExilenceCE
+The original Exilence CE project’s [Discord](https://discord.gg/2T3WXBgjaM) and [Ko-fi](https://ko-fi.com/ExilenceCE) belong to the upstream community.
 
 ## Acknowledgements
 
-- https://poe.ninja for providing a great API, which lets us calculate net worth of players
+- [Exilence CE Legacy](https://github.com/exilence-ce/exilence-ce-legacy), formerly Exilence Next, by the Exilence CE team. Thanks to CojL, Umocrajen, Ailuro, and the other upstream contributors. See the [original credits](https://github.com/exilence-ce/exilence-ce-legacy/blob/master/CREDITS.md).
+- [poe.ninja](https://poe.ninja) for the market data used to calculate item values.
 
 ## License
 
-This work is licensed under the Creative Commons Attribution-NonCommercial 3.0 Unported License. To view a copy of this license, visit http://creativecommons.org/licenses/by-nc/3.0/ or send a letter to Creative Commons, PO Box 1866, Mountain View, CA 94042, USA.
+Exilence CE Pricing Rework is a modified version of Exilence CE Legacy. The upstream project and this fork are licensed under [Creative Commons Attribution-NonCommercial 3.0 Unported (CC BY-NC 3.0)](https://creativecommons.org/licenses/by-nc/3.0/).

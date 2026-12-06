@@ -116,7 +116,7 @@
   },
   "build": {
     "extends": null,
-    "productName": "Exilence CE Pricing",
+    "productName": "Exilence CE Pricing Rework",
     "appId": "io.github.danieltenzler.exilence-ce-legacy-pricing",
     "directories": {
       "buildResources": "src/assets/*"
