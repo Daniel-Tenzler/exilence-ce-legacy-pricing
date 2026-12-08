@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, screen, ipcMain, shell } from 'electron';
 import * as path from 'path';
 import * as isDev from 'electron-is-dev';
-import * as sentry from '@sentry/electron/main';
+import log from 'electron-log';
 import * as windowStateKeeper from 'electron-window-state';
 
 import {
@@ -29,21 +29,17 @@ import {
 } from './browserWindows';
 import { SYSTEMS } from './enums';
 
-if (!isDev) {
-  sentry.init({
-    dsn: 'https://cefd9ca960954f39870e162aa8936535@o222604.ingest.sentry.io/6011593',
-    ignoreErrors: [
-      'Request failed',
-      'net::',
-      'Network Error',
-      'HttpError',
-      'https://www.pathofexile.com',
-      'https://api.pathofexile.com',
-      'https://poe.ninja',
-      'https://github.com',
-    ],
-  });
-}
+process.on('uncaughtExceptionMonitor', (error, origin) => {
+  // Keep the stack frames, not the message or the error object, which can contain request data.
+  const frames = error.stack?.split('\n').filter((line) => line.startsWith('    at '));
+  log.error('Uncaught main-process error.', origin, error.name, frames?.join('\n'));
+});
+
+app.on('render-process-gone', (_event, _webContents, { reason, exitCode }) => {
+  if (reason !== 'clean-exit') {
+    log.error('Renderer process exited unexpectedly.', reason, exitCode);
+  }
+});
 
 /**
  * Initial Declarations

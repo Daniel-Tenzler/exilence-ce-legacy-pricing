@@ -5,7 +5,6 @@ import {
   Theme,
   ThemeProvider,
 } from '@mui/material/styles';
-import * as Sentry from '@sentry/react';
 import localForage from 'localforage';
 import { configure } from 'mobx';
 import { enableLogging } from 'mobx-logger';
@@ -20,6 +19,7 @@ import exilenceTheme from './assets/themes/exilence-theme';
 import AnnouncementDialogContainer from './components/announcement-dialog/AnnouncementDialogContainer';
 import DrawerWrapperContainer from './components/drawer-wrapper/DrawerWrapperContainer';
 import ErrorBoundaryFallback from './components/error-boundary-fallback/ErrorBoundaryFallback';
+import ErrorBoundary from './components/error-boundary/ErrorBoundary';
 import GlobalStyles from './components/global-styles/GlobalStyles';
 import HeaderContainer from './components/header/HeaderContainer';
 import Notifier from './components/notifier/Notifier';
@@ -28,7 +28,6 @@ import ToastWrapper from './components/toast-wrapper/ToastWrapper';
 import ToolbarContainer from './components/toolbar/ToolbarContainer';
 import configureAxios from './config/axios';
 import configureI18n from './config/i18n';
-import initSentry from './config/sentry';
 import useStyles from './index.styles';
 import BulkSell from './routes/bulk-sell/BulkSell';
 import Login from './routes/login/Login';
@@ -42,7 +41,6 @@ declare module '@mui/styles/defaultTheme' {
   interface DefaultTheme extends Theme {}
 }
 
-initSentry();
 configureI18n();
 configureAxios();
 enableLogging({
@@ -96,7 +94,7 @@ const App = ({ error }: Props) => {
               {error ? (
                 <ErrorBoundaryFallback error={error} componentStack={error.stack ?? null} />
               ) : (
-                <Sentry.ErrorBoundary fallback={(props) => <ErrorBoundaryFallback {...props} />}>
+                <ErrorBoundary>
                   <DrawerWrapperContainer>
                     <ToolbarContainer />
                     <Route path="/net-worth" component={NetWorth} />
@@ -115,7 +113,7 @@ const App = ({ error }: Props) => {
                       }
                     />
                   </DrawerWrapperContainer>
-                </Sentry.ErrorBoundary>
+                </ErrorBoundary>
               )}
               <Notifier />
               <ReactionContainer />

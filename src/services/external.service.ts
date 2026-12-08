@@ -1,4 +1,3 @@
-import * as Sentry from '@sentry/browser';
 import { AxiosError, AxiosResponse } from 'axios';
 import axios from 'axios-observable';
 import { from, Observable, of, throwError } from 'rxjs';
@@ -10,6 +9,7 @@ import { ILeague } from '../interfaces/league.interface';
 import { IPoeProfile } from '../interfaces/poe-profile.interface';
 import { IStash, IStashTab, IStashTabResponse } from '../interfaces/stash.interface';
 import AppConfig from './../config/app.config';
+import { electronService } from './electron.service';
 const apiUrl = AppConfig.pathOfExileApiUrl;
 
 export const externalService = {
@@ -141,7 +141,7 @@ function getStashTabWithChildren(
     }),
     catchError((e: Error | AxiosError) => {
       if (e.message.indexOf('token') > -1) {
-        Sentry.captureException(e);
+        electronService.log.warn('Token-related error while fetching stash items.', e.name);
       }
       return throwError(e);
     })
