@@ -14,7 +14,7 @@ import { observer } from 'mobx-react-lite';
 import moment from 'moment';
 import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { appName, useStores, visitor } from '../..';
+import { useStores } from '../..';
 import {
   Accordion,
   AccordionDetails,
@@ -49,7 +49,6 @@ const SnapshotBenchmark = () => {
     if (!uiStateStore.validated && !uiStateStore.initiated && !uiStateStore.isValidating) {
       accountStore.validateSession('/snapshot-benchmark');
     }
-    visitor?.pageview('/snapshot-benchmark', appName).send();
     uiStateStore.setBulkSellView(false);
   }, []);
 

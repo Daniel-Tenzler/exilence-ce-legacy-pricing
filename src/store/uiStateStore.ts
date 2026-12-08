@@ -3,7 +3,6 @@ import { action, makeObservable, observable, runInAction } from 'mobx';
 import { persist } from 'mobx-persist';
 import { Subject } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { v4 as uuidv4 } from 'uuid';
 import SUPPORTED_PRESETS from '../components/bulk-sell-column-presets-panel/supportedPresets';
 import { IApiAnnouncement } from '../interfaces/api/api-announcement.interface';
 import { IBulkSellColumnPreset } from '../interfaces/bulk-sell-column-preset.interface';
@@ -39,7 +38,6 @@ const sony: ISelectOption = {
 const platforms = [pc, xbox, sony];
 
 export class UiStateStore {
-  @observable @persist userId: string = uuidv4();
   @observable sessIdCookie: ICookie | undefined = undefined;
   @persist @observable sidenavOpen: boolean = false;
   @persist @observable toolbarTourOpen: boolean = true;

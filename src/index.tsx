@@ -15,7 +15,6 @@ import React, { Suspense, useEffect } from 'react';
 import ReactDOM from 'react-dom';
 import { HashRouter as Router, Redirect, Route } from 'react-router-dom';
 import 'react-toastify/dist/ReactToastify.min.css';
-import type { Visitor } from 'universal-analytics';
 import './assets/styles/reactour.scss';
 import exilenceTheme from './assets/themes/exilence-theme';
 import AnnouncementDialogContainer from './components/announcement-dialog/AnnouncementDialogContainer';
@@ -27,7 +26,6 @@ import Notifier from './components/notifier/Notifier';
 import ReactionContainer from './components/reaction-container/ReactionContainer';
 import ToastWrapper from './components/toast-wrapper/ToastWrapper';
 import ToolbarContainer from './components/toolbar/ToolbarContainer';
-import AppConfig from './config/app.config';
 import configureAxios from './config/axios';
 import configureI18n from './config/i18n';
 import initSentry from './config/sentry';
@@ -44,8 +42,6 @@ declare module '@mui/styles/defaultTheme' {
   interface DefaultTheme extends Theme {}
 }
 
-export const appName = 'Exilence CE';
-export let visitor: Visitor | undefined = undefined;
 initSentry();
 configureI18n();
 configureAxios();
@@ -137,11 +133,25 @@ const hydrate = create({
   jsonify: true,
 });
 
+const hydrateUiState = async () => {
+  const key = 'uiState';
+  const storedState = await localForage.getItem<string>(key);
+  if (storedState) {
+    const state = JSON.parse(storedState);
+    // Drop the legacy analytics identifier without clearing UI settings.
+    if (state && typeof state === 'object' && Object.hasOwn(state, 'userId')) {
+      delete state.userId;
+      await localForage.setItem(key, JSON.stringify(state));
+    }
+  }
+  await hydrate(key, rootStore.uiStateStore);
+};
+
 const renderApp = () => {
   Promise.all([
     hydrate('account', rootStore.accountStore),
     hydrate('customPrice', rootStore.customPriceStore),
-    hydrate('uiState', rootStore.uiStateStore),
+    hydrateUiState(),
     hydrate('league', rootStore.leagueStore),
     hydrate('setting', rootStore.settingStore),
     hydrate('rateLimit', rootStore.rateLimitStore),
@@ -168,7 +178,6 @@ const renderApp = () => {
           }
         }
       }
-      visitor = window.createAnalyticsVisitor(AppConfig.trackingId, rootStore.uiStateStore.userId);
       ReactDOM.render(<App />, document.getElementById('root'));
     })
     .catch((err: Error) => {
