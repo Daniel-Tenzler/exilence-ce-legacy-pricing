@@ -1,6 +1,15 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [1.3.1-beta.3]
+#### Changed
+- Removed Google Analytics and Sentry reporting. Unexpected errors are logged locally.
+- Moved the Divine Orb display toggle to Settings and made the history chart use the same setting as the item table.
+
+#### Fixed
+- Prevented failed cleanup of old analytics data from blocking startup.
+- Added a fallback screen for unexpected errors in the app interface.
+
 ## [1.3.0]
 #### Fixed
 - Migrated poe.ninja price fetching to the new economy API (https://poe.ninja/docs/api), fixing the 404 errors that prevented any prices from loading (#49)
