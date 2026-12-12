@@ -29,10 +29,21 @@ import {
 } from './browserWindows';
 import { SYSTEMS } from './enums';
 
-process.on('uncaughtExceptionMonitor', (error, origin) => {
-  // Keep the stack frames, not the message or the error object, which can contain request data.
-  const frames = error.stack?.split('\n').filter((line) => line.startsWith('    at '));
-  log.error('Uncaught main-process error.', origin, error.name, frames?.join('\n'));
+function logMainProcessFailure(message: string) {
+  try {
+    log.error(message);
+  } catch {
+    // A logging failure must not interfere with Electron's default error handling.
+  }
+}
+
+// Thrown values and rejection reasons can contain request data; log only event metadata.
+process.on('uncaughtExceptionMonitor', (_error, origin) => {
+  logMainProcessFailure(`Uncaught main-process error. Origin: ${origin}.`);
+});
+
+process.on('unhandledRejection', () => {
+  logMainProcessFailure('Unhandled main-process promise rejection.');
 });
 
 app.on('render-process-gone', (_event, _webContents, { reason, exitCode }) => {

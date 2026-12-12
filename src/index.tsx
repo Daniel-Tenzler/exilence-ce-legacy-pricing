@@ -139,7 +139,14 @@ const hydrateUiState = async () => {
     // Drop the legacy analytics identifier without clearing UI settings.
     if (state && typeof state === 'object' && Object.hasOwn(state, 'userId')) {
       delete state.userId;
-      await localForage.setItem(key, JSON.stringify(state));
+      try {
+        await localForage.setItem(key, JSON.stringify(state));
+      } catch {
+        // Hydration ignores the old key, so cleanup can retry on a later launch.
+        electronService.log.warn(
+          'Could not remove the legacy analytics identifier from UI settings.'
+        );
+      }
     }
   }
   await hydrate(key, rootStore.uiStateStore);
