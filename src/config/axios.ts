@@ -1,7 +1,7 @@
-import * as Sentry from '@sentry/browser';
 import { AxiosError } from 'axios';
 import Axios from 'axios-observable';
 import { rootStore } from '..';
+import { electronService } from '../services/electron.service';
 
 function configureAxios() {
   Axios.interceptors.request.use(
@@ -34,8 +34,7 @@ function configureAxios() {
         }
         if (error.response?.headers['x-rate-limit-policy'] === 'stash-request-limit') {
           const state = error.response?.headers['x-rate-limit-account-state'];
-          const customError = new Error(`Stash request limit reached, state: ${state}`);
-          Sentry.captureException(customError);
+          electronService.log.warn(`Stash request limit reached, state: ${state}`);
         }
       }
       return Promise.reject(error);

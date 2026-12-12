@@ -5,7 +5,6 @@ import {
   Theme,
   ThemeProvider,
 } from '@mui/material/styles';
-import * as Sentry from '@sentry/react';
 import localForage from 'localforage';
 import { configure } from 'mobx';
 import { enableLogging } from 'mobx-logger';
@@ -15,22 +14,20 @@ import React, { Suspense, useEffect } from 'react';
 import ReactDOM from 'react-dom';
 import { HashRouter as Router, Redirect, Route } from 'react-router-dom';
 import 'react-toastify/dist/ReactToastify.min.css';
-import type { Visitor } from 'universal-analytics';
 import './assets/styles/reactour.scss';
 import exilenceTheme from './assets/themes/exilence-theme';
 import AnnouncementDialogContainer from './components/announcement-dialog/AnnouncementDialogContainer';
 import DrawerWrapperContainer from './components/drawer-wrapper/DrawerWrapperContainer';
 import ErrorBoundaryFallback from './components/error-boundary-fallback/ErrorBoundaryFallback';
+import ErrorBoundary from './components/error-boundary/ErrorBoundary';
 import GlobalStyles from './components/global-styles/GlobalStyles';
 import HeaderContainer from './components/header/HeaderContainer';
 import Notifier from './components/notifier/Notifier';
 import ReactionContainer from './components/reaction-container/ReactionContainer';
 import ToastWrapper from './components/toast-wrapper/ToastWrapper';
 import ToolbarContainer from './components/toolbar/ToolbarContainer';
-import AppConfig from './config/app.config';
 import configureAxios from './config/axios';
 import configureI18n from './config/i18n';
-import initSentry from './config/sentry';
 import useStyles from './index.styles';
 import BulkSell from './routes/bulk-sell/BulkSell';
 import Login from './routes/login/Login';
@@ -44,9 +41,6 @@ declare module '@mui/styles/defaultTheme' {
   interface DefaultTheme extends Theme {}
 }
 
-export const appName = 'Exilence CE';
-export let visitor: Visitor | undefined = undefined;
-initSentry();
 configureI18n();
 configureAxios();
 enableLogging({
@@ -100,7 +94,7 @@ const App = ({ error }: Props) => {
               {error ? (
                 <ErrorBoundaryFallback error={error} componentStack={error.stack ?? null} />
               ) : (
-                <Sentry.ErrorBoundary fallback={(props) => <ErrorBoundaryFallback {...props} />}>
+                <ErrorBoundary>
                   <DrawerWrapperContainer>
                     <ToolbarContainer />
                     <Route path="/net-worth" component={NetWorth} />
@@ -119,7 +113,7 @@ const App = ({ error }: Props) => {
                       }
                     />
                   </DrawerWrapperContainer>
-                </Sentry.ErrorBoundary>
+                </ErrorBoundary>
               )}
               <Notifier />
               <ReactionContainer />
@@ -137,11 +131,32 @@ const hydrate = create({
   jsonify: true,
 });
 
+const hydrateUiState = async () => {
+  const key = 'uiState';
+  const storedState = await localForage.getItem<string>(key);
+  if (storedState) {
+    const state = JSON.parse(storedState);
+    // Drop the legacy analytics identifier without clearing UI settings.
+    if (state && typeof state === 'object' && Object.hasOwn(state, 'userId')) {
+      delete state.userId;
+      try {
+        await localForage.setItem(key, JSON.stringify(state));
+      } catch {
+        // Hydration ignores the old key, so cleanup can retry on a later launch.
+        electronService.log.warn(
+          'Could not remove the legacy analytics identifier from UI settings.'
+        );
+      }
+    }
+  }
+  await hydrate(key, rootStore.uiStateStore);
+};
+
 const renderApp = () => {
   Promise.all([
     hydrate('account', rootStore.accountStore),
     hydrate('customPrice', rootStore.customPriceStore),
-    hydrate('uiState', rootStore.uiStateStore),
+    hydrateUiState(),
     hydrate('league', rootStore.leagueStore),
     hydrate('setting', rootStore.settingStore),
     hydrate('rateLimit', rootStore.rateLimitStore),
@@ -168,7 +183,6 @@ const renderApp = () => {
           }
         }
       }
-      visitor = window.createAnalyticsVisitor(AppConfig.trackingId, rootStore.uiStateStore.userId);
       ReactDOM.render(<App />, document.getElementById('root'));
     })
     .catch((err: Error) => {

@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, screen, ipcMain, shell } from 'electron';
 import * as path from 'path';
 import * as isDev from 'electron-is-dev';
-import * as sentry from '@sentry/electron/main';
+import log from 'electron-log';
 import * as windowStateKeeper from 'electron-window-state';
 
 import {
@@ -29,21 +29,28 @@ import {
 } from './browserWindows';
 import { SYSTEMS } from './enums';
 
-if (!isDev) {
-  sentry.init({
-    dsn: 'https://cefd9ca960954f39870e162aa8936535@o222604.ingest.sentry.io/6011593',
-    ignoreErrors: [
-      'Request failed',
-      'net::',
-      'Network Error',
-      'HttpError',
-      'https://www.pathofexile.com',
-      'https://api.pathofexile.com',
-      'https://poe.ninja',
-      'https://github.com',
-    ],
-  });
+function logMainProcessFailure(message: string) {
+  try {
+    log.error(message);
+  } catch {
+    // A logging failure must not interfere with Electron's default error handling.
+  }
 }
+
+// Thrown values and rejection reasons can contain request data; log only event metadata.
+process.on('uncaughtExceptionMonitor', (_error, origin) => {
+  logMainProcessFailure(`Uncaught main-process error. Origin: ${origin}.`);
+});
+
+process.on('unhandledRejection', () => {
+  logMainProcessFailure('Unhandled main-process promise rejection.');
+});
+
+app.on('render-process-gone', (_event, _webContents, { reason, exitCode }) => {
+  if (reason !== 'clean-exit') {
+    log.error('Renderer process exited unexpectedly.', reason, exitCode);
+  }
+});
 
 /**
  * Initial Declarations
@@ -85,7 +92,6 @@ function createWindow() {
       webSecurity: false,
       nodeIntegration: true,
       contextIsolation: false,
-      preload: path.join(__dirname, './preload.js'),
     },
     frame: false,
     show: false,
