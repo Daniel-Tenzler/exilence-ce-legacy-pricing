@@ -37,8 +37,11 @@ function loginWithOAuth(code: string): Observable<AxiosResponse<any>> {
 /* #endregion */
 
 /* #region pathofexile.com */
+// PoE localizes item names using the system language, but pricing matches English names.
+const itemRequestConfig = { headers: { 'Accept-Language': 'en-US,en;q=0.9' } };
+
 function getStashTab(league: string, id: string): Observable<AxiosResponse<IStashTabResponse>> {
-  return axios.get<IStashTabResponse>(`${apiUrl}/stash/${league}/${id}`);
+  return axios.get<IStashTabResponse>(`${apiUrl}/stash/${league}/${id}`, itemRequestConfig);
 }
 
 function getStashTabs(league: string): Observable<AxiosResponse<IStash>> {
@@ -166,7 +169,7 @@ function getCharacters(): Observable<AxiosResponse<ICharacterListResponse>> {
 }
 
 function getCharacter(character: string): Observable<AxiosResponse<ICharacterResponse>> {
-  return axios.get<ICharacterResponse>(`${apiUrl}/character/${character}`);
+  return axios.get<ICharacterResponse>(`${apiUrl}/character/${character}`, itemRequestConfig);
 }
 
 function getProfile(realm: string = 'pc'): Observable<AxiosResponse<IPoeProfile>> {
