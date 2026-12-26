@@ -1,6 +1,10 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [1.3.1-beta.4]
+#### Fixed
+- Stash tabs and characters now request English item names so prices can match on systems set to another language.
+
 ## [1.3.1-beta.3]
 #### Changed
 - Removed Google Analytics and Sentry reporting. Unexpected errors are logged locally.
